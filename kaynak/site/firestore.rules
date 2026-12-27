@@ -5,12 +5,21 @@ service cloud.firestore {
     function pid() { return request.auth.token.email.split('@')[0].split('[.]')[0]; }
     function tidOf() { return request.auth.token.email.split('@')[1].split('[.]')[0]; }
     function lock(t) { return /databases/$(db)/documents/teams/$(t)/locks/$(pid()); }
-    function member(t) { return request.auth != null && tidOf() == t && exists(lock(t)) && get(lock(t)).data.uid == request.auth.uid; }
-    function cap(t) { return member(t) && get(/databases/$(db)/documents/teams/$(t)).data.captain == pid(); }
+    function team(t) { return /databases/$(db)/documents/teams/$(t); }
+    // Gruptan çıkarılan oyuncunun hesabı hiçbir veriye ulaşamaz
+    function out(t) { return exists(/databases/$(db)/documents/teams/$(t)/players/$(pid())) && get(/databases/$(db)/documents/teams/$(t)/players/$(pid())).data.get('gone', false) == true; }
+    function member(t) { return request.auth != null && tidOf() == t && exists(lock(t)) && get(lock(t)).data.uid == request.auth.uid && !out(t); }
+    function cap(t) { return member(t) && get(team(t)).data.captain == pid(); }
+    // Takım kodunu yalnızca üyeler okuyabilir; kaydolan kişi kodu bildiğini joins belgesiyle gösterir
+    function code(t) { return exists(/databases/$(db)/documents/teams/$(t)/secret/code) ? get(/databases/$(db)/documents/teams/$(t)/secret/code).data.code : get(team(t)).data.get('code', ''); }
+    function joined(t) { return !exists(team(t)) || (exists(/databases/$(db)/documents/teams/$(t)/joins/$(request.auth.uid)) && get(/databases/$(db)/documents/teams/$(t)/joins/$(request.auth.uid)).data.code == code(t)); }
 
-    match /codes/{code} {
+    match /meta/kurallar2 { allow get: if true; } // kuralların sürümünü dışarıdan görmek için
+
+    match /codes/{c} {
       allow get: if true;
-      allow create: if request.resource.data.keys().hasOnly(['tid']) && cap(request.resource.data.tid) && get(/databases/$(db)/documents/teams/$(request.resource.data.tid)).data.code == code;
+      allow create: if request.resource.data.keys().hasOnly(['tid']) && cap(request.resource.data.tid) && code(request.resource.data.tid) == c;
+      allow delete: if cap(resource.data.tid);
     }
     match /blobs/{id} {
       allow get: if true;
@@ -20,15 +29,22 @@ service cloud.firestore {
     match /teams/{t} {
       allow get: if true; // takım kimliği tahmin edilemez, liste kapalıdır
       allow create: if member(t) && request.resource.data.captain == pid();
-      allow update: if cap(t) && request.resource.data.captain == resource.data.captain && request.resource.data.code == resource.data.code;
+      allow update: if cap(t) && request.resource.data.captain == resource.data.captain;
 
       match /locks/{p} {
         allow read: if true;
         allow create, update: if request.auth != null && tidOf() == t && pid() == p && request.resource.data.uid == request.auth.uid
-          && (resource == null || resource.data.uid == null || resource.data.uid == request.auth.uid);
-        allow update: if cap(t) && request.resource.data.uid == null;
+          && request.resource.data.gen == int(request.auth.token.email.split('@')[0].split('[.]')[1]) && joined(t)
+          && (resource == null || (resource.data.uid == null && request.resource.data.gen >= resource.data.gen) || resource.data.uid == request.auth.uid);
+        allow update: if cap(t) && request.resource.data.uid == null && request.resource.data.gen > resource.data.gen;
       }
-      match /players/{p} { allow read: if true; allow create, update: if member(t); }
+      match /secret/code { allow read: if member(t); allow create, update: if cap(t) && request.resource.data.code.matches('^[A-Z0-9]{6}$'); }
+      match /joins/{u} { allow create, update: if request.auth != null && u == request.auth.uid && tidOf() == t && request.resource.data.keys().hasOnly(['code']) && request.resource.data.code == code(t); }
+      match /players/{p} {
+        allow read: if true;
+        allow create: if member(t) && request.resource.data.get('gone', false) == false;
+        allow update: if member(t) && (request.resource.data.get('gone', false) == resource.data.get('gone', false) || (cap(t) && p != pid()));
+      }
       match /matches/{m} { allow read, write: if member(t); }
       match /photos/{x} { allow read, write: if member(t); }
       match /rsvp/{x} {

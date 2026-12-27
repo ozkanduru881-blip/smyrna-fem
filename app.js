@@ -47,7 +47,7 @@ function left(d) {
   return g ? `${g} gün ${h % 24} saat kaldı` : h ? `${h} saat ${Math.floor(ms / 6e4) % 60} dakika kaldı` : `${Math.ceil(ms / 6e4)} dakika kaldı`;
 }
 let tt; const tel = $('#toast'), toast = s => { tel.textContent = s; try { tel.hidePopover(); tel.showPopover(); } catch {} clearTimeout(tt); tt = setTimeout(() => { tel.textContent = ''; try { tel.hidePopover(); } catch {} }, 4200); };
-const saveErr = e => (SITE ? (e?.code === 'permission-denied' ? 'Bunu yapma yetkin yok.' : e?.code === 'auth/too-many-requests' ? 'Çok fazla yanlış deneme oldu. Birkaç dakika sonra tekrar dene.' : 'Kaydedilemedi. Bağlantını kontrol edip tekrar dene.') : e?.code === 'invalid_argument' ? 'Kaydedilemedi: bu hesabın düzenleme yetkisi yok. Sayfanın sahibinden Editör daveti iste.'
+const saveErr = e => (SITE ? (e?.code === 'hs/kod' ? 'Kaydolmak için güncel takım kodu gerekiyor. Takım koduyla gir’e dokunup kodu yaz.' : e?.code === 'permission-denied' ? 'Bunu yapma yetkin yok.' : e?.code === 'auth/too-many-requests' ? 'Çok fazla yanlış deneme oldu. Birkaç dakika sonra tekrar dene.' : 'Kaydedilemedi. Bağlantını kontrol edip tekrar dene.') : e?.code === 'invalid_argument' ? 'Kaydedilemedi: bu hesabın düzenleme yetkisi yok. Sayfanın sahibinden Editör daveti iste.'
   : e?.code === 'quota_exceeded' ? 'Kaydedilemedi: veri alanı dolu. Eski maçları silip tekrar dene.' : 'Kaydedilemedi. Bağlantını kontrol edip tekrar dene.');
 async function save(kind, path, data) {
   try { await store[kind](path, data); return true; }
@@ -375,8 +375,8 @@ const W = {
         let pid = who, name = isNew && val('l-name');
         if (isNew) { if (l.some(p => p.name.toLocaleLowerCase('tr') === name.toLocaleLowerCase('tr'))) { toast('Bu isim zaten var. Listeden seç ya da soyadının ilk harfini ekle.'); return false; } pid = uid(); }
         try {
-          const had = !isNew && await real.get(`teams/${tid}/locks/${pid}`); if (had && reg(had)) { toast('Bu isimle az önce biri kaydoldu.'); await openTeam(() => real.get('teams/' + tid)); return false; }
-          const h = await real.acct.reg(tid, pid, pin, rem);
+          const had = !isNew && await real.get(`teams/${tid}/locks/${pid}`); if (had && reg(had)) { toast('Bu isimle az önce biri kaydoldu.'); const t = await real.get('teams/' + tid); await openTeam(() => ({ code: g.team.code, ...t })); return false; }
+          const h = await real.acct.reg(tid, pid, pin, rem, g.team.code);
           if (isNew) await real.set(`teams/${tid}/players/${pid}`, { name, pos: 'OS', power: 70, no: null }); enter(tid, pid, h, rem, g.team);
         } catch (e) { toast(saveErr(e)); return false; }
         toast('Kaydın tamam. Kartını Oyuncular bölümünden düzenleyebilirsin.'); return true;
@@ -411,7 +411,7 @@ const W = {
   }],
   team: () => {
     logoBlob = null; const reg = active().filter(p => D.locks.some(l => l.id === p.id)), no = active().filter(p => !reg.includes(p));
-    return [groupName(), `<div class="code"><span>Takım kodu</span><b>${esc(D.team.code)}</b><button type="button" class="btn hot" data-act="invite">Davet gönder</button></div>` +
+    return [groupName(), `<div class="code"><span>Takım kodu</span><b>${esc(D.team.code)}</b><button type="button" class="btn hot" data-act="invite">Davet gönder</button>${SITE && cap() && !demo ? '<button type="button" class="btn" data-act="ask" data-k="kod">Kodu değiştir</button>' : ''}</div>` +
       (cap() ? fld('c-name', 'Takımın adı', inp('c-name', D.team.name, 'required maxlength="30"')) + logoF(crest()) + kindF(D.team.kind) : `<div class="club">${crest()}</div>`) +
       `<div><h3>Kayıtlı oyuncular (${reg.length})</h3>${reg.map(p => `<div class="mem"><span>${esc(p.name)}${p.id === D.team.captain ? ' <b>Kaptan</b>' : ''}</span>${cap() && p.id !== me().id ? `<button type="button" class="btn" data-act="unlock" data-id="${esc(p.id)}">PIN sıfırla</button>` : ''}</div>`).join('') || '<p class="soft">Henüz kimse yok.</p>'}${no.length ? `<p class="soft">Kayıt olmayanlar: ${esc(no.map(p => p.name).join(', '))}</p>` : ''}</div>` +
       (cap() ? foot('Kaydet', !SITE && !demo && saver ? '<button type="button" class="btn" data-act="backup">Siteye taşımak için yedek al</button>' : '') : '<p class="soft">Takım bilgilerini kaptan değiştirir.</p><div><button type="button" class="btn" data-act="close">Kapat</button></div>'), cap() ? async () => {
@@ -510,7 +510,8 @@ teamF(last, m ? L.sizes(m) : last ? L.sizes(last).map((_, i, s) => Math.max(...s
     return [`Fotoğraf ${i + 1}/${l.length}`, `<img class="full" src="${esc(store.photoUrl(x.asset))}" alt="Maç fotoğrafı">${P(x.by) ? `<p class="soft">Ekleyen: ${esc(nm(x.by))}</p>` : ''}<div class="row">${l.length > 1 ? [['Önceki', -1], ['Sonraki', 1]].map(([t, d]) => `<button type="button" class="btn" data-act="photo" data-id="${esc(l[(i + d + l.length) % l.length].id)}">${t}</button>`).join('') : ''}<button type="button" class="btn" data-act="close">Kapat</button>${store.addPhoto ? `<button type="button" class="btn bad" data-act="ask" data-k="delphoto" data-id="${esc(id)}">Sil</button>` : ''}</div>`, null];
   },
   ask: (id, k) => k === 'delphoto' ? ['Fotoğraf silinsin mi?', '<p>Herkes için silinir ve geri alınamaz.</p>' + foot('Fotoğrafı sil'), async () => { const x = D.photos.find(p => p.id === id); const ok = !x || await save('del', 'photos/' + id); if (ok && x) store.dropPhoto(x.asset); return ok; }]
-    : k === 'goner' ? [`${nm(id)} gruptan çıkarılsın mı?`, '<p>Eski maçlardaki istatistikleri kalır, yeni maçlarda görünmez.</p>' + foot('Çıkar'), () => save('update', 'players/' + id, { gone: true })]
+    : k === 'kod' ? ['Takım kodu değişsin mi?', '<p>Eski kod çalışmaz olur. Kayıtlı oyuncular etkilenmez, yeni katılacaklara yeni kodu göndermen gerekir.</p>' + foot('Kodu değiştir'), rotate]
+    : k === 'goner' ? [`${nm(id)} gruptan çıkarılsın mı?`, '<p>Eski maçlardaki istatistikleri kalır, yeni maçlarda görünmez.</p>' + (SITE && !demo ? '<label class="ck"><input type="checkbox" id="g-kod" checked><span>Takım kodunu da değiştir, eski kodla geri giremesin</span></label>' : '') + foot('Çıkar'), async () => { const kod = $('#g-kod')?.checked; return (await save('update', 'players/' + id, { gone: true })) && (kod ? rotate() : true); }]
     : ['Maç silinsin mi?', '<p>Kadro, cevaplar, özet, oylar, röportajlar ve fotoğraflar da silinir. Geri alınamaz.</p>' + foot('Maçı sil'), async () => {
       for (const c of ['rsvp', 'votes', 'talks', 'photos', 'games']) for (const x of D[c].filter(x => x.match === id)) { if (!await save('del', c + '/' + x.id)) return false; if (c === 'photos') store.dropPhoto(x.asset); }
       return save('del', 'matches/' + id); }],
@@ -646,7 +647,7 @@ const A = {
     try { if (await real.isOwner() && !(await real.get('meta/legacy'))) { const l = {}; for (const c of ['players', 'matches', 'rsvp', 'votes', 'talks', 'photos']) l[c] = await real.list(c); if (l.players.some(p => !p.gone)) legacy = l; } } catch {}
     b.disabled = false; show('create');
   },
-  recent: async (d, b) => { b.disabled = true; await openTeam(() => real.get('teams/' + d.id)); b.disabled = false; },
+  recent: async (d, b) => { b.disabled = true; await openTeam(async () => { const t = await real.get('teams/' + d.id); return t && { code: recents().find(x => x.tid === d.id)?.code, ...t }; }); b.disabled = false; },
   unlock: async d => { if (!cap()) return; let ok = true; try { await real.acct.reset(sess.tid, d.id, D.locks.find(l => l.id === d.id)); } catch (e) { ok = false; toast(saveErr(e)); } if (ok) { toast(`${nm(d.id)} yeni PIN belirleyebilir.`); setTimeout(() => dstate?.name === 'team' && show('team'), 60); } },
   backup: async (d, b) => {
     b.disabled = true; try { const [f, miss] = await backup(); await saver.save({ filename: 'takim-yedegi.json', data: f }); toast(miss ? `Yedek indi, ${miss} fotoğraf alınamadı.` : 'Yedek indi. Yeni sitede Yeni takım kur, Yedekten yükle de.'); }
@@ -733,6 +734,7 @@ function gate() {
     <img class="gatelogo" src="logo.png" alt="Smyrna Fem FC logosu"></div></div>`;
   restore();
 }
+const rotate = async () => { try { const c = await real.newCode(sess.tid, D.team.code); toast(`Yeni takım kodu: ${c}`); return true; } catch (e) { toast(e?.code === 'permission-denied' ? 'Kod değiştirilemedi. Firebase’deki güvenlik kurallarının güncellenmesi gerekiyor.' : saveErr(e)); return false; } };
 /* yedek: Claude sayfasındaki takımı bağımsız siteye taşır */
 const KEEP = ['players', 'matches', 'rsvp', 'votes', 'talks', 'photos', 'games'];
 const b64 = b => new Promise((y, n) => { const f = new FileReader(); f.onload = () => y(f.result); f.onerror = n; f.readAsDataURL(b); });
@@ -766,7 +768,7 @@ async function openTeam(find) {
 }
 function enter(tid, pid, h, rem, team) {
   sess = { tid, pid, h }; const v = JSON.stringify(sess); if (rem) { ls.set(KEY, v); ss.set(''); } else { ls.set(KEY, ''); ss.set(v); }
-  ls.set('hs-teams', JSON.stringify([{ tid, name: team.name, logo: team.logo || null, pid }, ...recents().filter(x => x.tid !== tid)].slice(0, 5)));
+  ls.set('hs-teams', JSON.stringify([{ tid, name: team.name, logo: team.logo || null, pid, code: team.code || null }, ...recents().filter(x => x.tid !== tid)].slice(0, 5)));
   view.innerHTML = '<p class="wrap wait">Soyunma odası açılıyor…</p>'; attach(real.scope(tid));
 }
 function leave(why) { sess = null; real?.signOut?.(); ss.set(''); ls.set(KEY, ''); if (dlg.open) close(); gate(); if (why) toast(why); }
