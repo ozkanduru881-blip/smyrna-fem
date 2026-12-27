@@ -199,6 +199,24 @@ const setImg = (el, blob, name) => { if (img) URL.revokeObjectURL(img.url); img 
 const fileOf = () => new File([img.blob], img.name, { type: 'image/png' });
 const canSend = () => { try { return !!navigator.canShare?.({ files: [new File([new Blob(['x'])], 'a.png', { type: 'image/png' })] }); } catch { return false; } };
 const imgBtns = () => `${canSend() ? '<button type="button" class="btn hot" data-act="imgsend">Fotoğrafı gönder</button>' : ''}${saver || SITE ? `<button type="button" class="btn ${canSend() ? '' : 'hot'}" data-act="imgsave">Fotoğrafı indir</button>` : ''}`;
+/* röportaj postunun paylaşılacak kareleri; paylaş düğmesi beklemeden açılsın diye önceden çizilir */
+let shots = [], shotRun = 0;
+const dropShots = () => { shotRun++; shots.forEach(s => s && URL.revokeObjectURL(s.url)); shots = []; };
+function markShots() {
+  document.querySelectorAll('#shots button').forEach((b, i) => b.setAttribute('aria-pressed', !!shots[i]?.on));
+  const n = shots.filter(s => s?.on).length, all = shots.length && shots.every(Boolean);
+  document.querySelectorAll('[data-act=shsend],[data-act=shsave]').forEach(b => { b.disabled = !all || !n; b.textContent = all ? `${b.dataset.l} (${n} kare)` : 'Hazırlanıyor'; });
+}
+async function drawShots(id, tall) {
+  dropShots(); const run = shotRun, t = D.talks.find(x => x.id === id), x = postData(M(t.match), t), svg = { svg: F.avatar(P(t.player)) }, n = x.qa.length + 1;
+  shots = Array(n).fill(null); $('#shots').innerHTML = shots.map((_, i) => `<button type="button" data-act="shpick" data-i="${i}" aria-pressed="true" aria-label="${i + 1}. kare" class="${tall ? 'tall' : ''}"><img alt="" hidden></button>`).join(''); markShots();
+  try {
+    for (let i = 0; i < n; i++) {
+      const blob = await X.draw(x, i, x.src.url ? x.src : svg, x.fsrc.url ? x.fsrc : svg, svg, crestSrc(), tall); if (run !== shotRun) return;
+      shots[i] = { blob, url: URL.createObjectURL(blob), name: `roportaj-${i + 1}.png`, on: true }; const im = document.querySelectorAll('#shots img')[i]; if (im) { im.src = shots[i].url; im.hidden = false; } markShots();
+    }
+  } catch { if (run === shotRun) toast('Kareler hazırlanamadı, pencereyi kapatıp tekrar dene.'); }
+}
 let postSig = '', postT;
 function paintPost() {
   clearTimeout(postT); const e = $('#po-img'); if (!e) return; const m = M(PO.m); if (!m) return;
@@ -247,7 +265,7 @@ function postData(m, t) {
 }
 function talkBox(m) {
   const l = talksOf(m);
-  return `<div class="talks"><h3>Maç sonu röportajları</h3>${l.length ? `<div class="posts">${l.map(t => { const n = (t.qa || []).length + 1; return `<div class="post" data-t="${esc(t.id)}">${X.html(postData(m, t))}<div class="dots"><button class="arr" data-act="slide" data-s="-1" aria-label="Önceki kare">‹</button><span>${Array.from({ length: n }, (_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</span><button class="arr" data-act="slide" data-s="1" aria-label="Sonraki kare">›</button></div><div class="row">${saver ? `<button class="btn" data-act="savepost" data-id="${esc(t.id)}">Kareyi indir</button>` : ''}<button class="btn" data-act="share" data-k="talk:${esc(t.player)}" data-id="${esc(m.id)}">Yazıyı gönder</button>${t.player === me().id || cap() ? `<button class="btn" data-act="talk" data-id="${esc(m.id)}" data-p="${esc(t.player)}">Düzenle</button>` : ''}</div></div>`; }).join('')}</div>` : '<p>Mikrofon boşta, muhabir üşüyor. İlk demeci kim verecek?</p>'}<div><button class="btn hot" data-act="talk" data-id="${esc(m.id)}">Röportaj yap</button></div></div>`;
+  return `<div class="talks"><h3>Maç sonu röportajları</h3>${l.length ? `<div class="posts">${l.map(t => { const n = (t.qa || []).length + 1; return `<div class="post" data-t="${esc(t.id)}">${X.html(postData(m, t))}<div class="dots"><button class="arr" data-act="slide" data-s="-1" aria-label="Önceki kare">‹</button><span>${Array.from({ length: n }, (_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</span><button class="arr" data-act="slide" data-s="1" aria-label="Sonraki kare">›</button></div><div class="row">${saver || SITE || canSend() ? `<button class="btn hot" data-act="postsend" data-id="${esc(t.id)}">Postu paylaş</button>` : ''}<button class="btn" data-act="share" data-k="talk:${esc(t.player)}" data-id="${esc(m.id)}">Yazıyı gönder</button>${t.player === me().id || cap() ? `<button class="btn" data-act="talk" data-id="${esc(m.id)}" data-p="${esc(t.player)}">Düzenle</button>` : ''}</div></div>`; }).join('')}</div>` : '<p>Mikrofon boşta, muhabir üşüyor. İlk demeci kim verecek?</p>'}<div><button class="btn hot" data-act="talk" data-id="${esc(m.id)}">Röportaj yap</button></div></div>`;
 }
 function gallery(m) {
   const l = photosOf(m), add = store.addPhoto ? `<button class="btn" data-act="addph" data-id="${esc(m.id)}">Maç fotoğrafı ekle</button>` : '';
@@ -504,6 +522,9 @@ teamF(last, m ? L.sizes(m) : last ? L.sizes(last).map((_, i, s) => Math.max(...s
         return save('set', `talks/${id}~${p}`, { match: id, player: p, at: old?.at || Date.now(), bg: val('t-bg'), qa: out }).then(ok => (ok && toast('Röportaj baskıda.'), ok));
       }];
   },
+  post: () => ['Postu paylaş', `<div class="row"><button type="button" class="btn seg" data-act="shtall" data-v="0" aria-pressed="true">Gönderi</button><button type="button" class="btn seg" data-act="shtall" data-v="1" aria-pressed="false">Hikâye</button></div>
+    <p class="soft">İstemediğin karenin işaretini dokunarak kaldır.</p><div id="shots"></div>
+    <div class="row">${canSend() ? '<button type="button" class="btn hot" data-act="shsend" data-l="Paylaş" disabled>Hazırlanıyor</button>' : ''}${saver || SITE ? `<button type="button" class="btn ${canSend() ? '' : 'hot'}" data-act="shsave" data-l="İndir" disabled>Hazırlanıyor</button>` : ''}<button type="button" class="btn" data-act="close">Kapat</button></div>`],
   share: (id, k) => [k === 'invite' ? 'Takıma davet et' : 'WhatsApp’a gönder', (SHOT[k] ? `<div class="shot small"><img id="w-img" alt="Mesajla gidecek fotoğraf" hidden></div><div class="row">${imgBtns()}</div>` : '') + fld('w-txt', SHOT[k] ? 'Mesaj' : 'Göndermeden önce düzenleyebilirsin', `<textarea id="w-txt" rows="${SHOT[k] ? 7 : 12}">${esc(msg(k, M(id)))}</textarea>`, SHOT[k] ? (canSend() ? '“Fotoğrafı gönder” fotoğrafla mesajı birlikte paylaşır.' : 'WhatsApp bağlantısı fotoğraf taşıyamıyor: fotoğrafı indirip gruba ekle, mesajı ayrıca gönder.') : '') + `<div class="row"><a class="btn ${SHOT[k] ? '' : 'hot'}" id="w-go" target="_blank" rel="noopener" data-act="wago" data-id="${esc(id)}" data-k="${k}">${SHOT[k] ? 'Yalnız mesajı aç' : 'WhatsApp’ta aç'}</a><button type="button" class="btn" data-act="copy">Mesajı kopyala</button><button type="button" class="btn" data-act="close">Kapat</button></div>`, null],
   photo: id => {
     const x = D.photos.find(p => p.id === id), l = photosOf(M(x.match)), i = l.indexOf(x);
@@ -590,7 +611,7 @@ function show(name, id, k) {
   if (name === 'share' && SHOT[k] && M(id)) { if (img) URL.revokeObjectURL(img.url); img = null; postSig = ''; const was = dstate; SHOT[k](M(id)).then(b => { const e = $('#w-img'); if (e && dstate === was) setImg(e, b, k === 'line' ? 'kadro.png' : 'mac.png'); }, () => toast('Fotoğraf hazırlanamadı, mesajı yine de gönderebilirsin.')); }
 }
 const close = () => dlg.close();
-dlg.addEventListener('close', () => { if (dlg.open) return; dstate = null; dlg.innerHTML = ''; if (crop) { URL.revokeObjectURL(crop.im.src); crop = null; } });
+dlg.addEventListener('close', () => { if (dlg.open) return; dstate = null; dlg.innerHTML = ''; dropShots(); if (crop) { URL.revokeObjectURL(crop.im.src); crop = null; } });
 const walink = () => { const g = $('#w-go'); if (g) g.href = 'https://wa.me/?text=' + encodeURIComponent($('#w-txt').value); };
 const bgmark = () => dlg.querySelectorAll('.bgs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === $('#t-bg').value));
 dlg.addEventListener('input', e => { if (e.target.id === 't-bg') bgmark(); walink(); });
@@ -630,11 +651,18 @@ const A = {
   resize: async d => { if (await save('update', 'matches/' + cur().id, { size: +d.a, sizeB: +d.b })) toast(`Maç ${vs(d.a, d.b)} oldu. Biri daha gelirse Maçı düzenle’den değiştir.`); },
   bgsel: d => { $('#t-bg').value = d.v; bgmark(); },
   slide: (d, b) => { const e = b.closest('.post').querySelector('.rail'); e.scrollTo({ left: (at(e) + +d.s) * e.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
-  savepost: async (d, b) => {
-    const t = D.talks.find(x => x.id === d.id), m = M(t.match), x = postData(m, t), i = at(b.closest('.post').querySelector('.rail')); b.disabled = true;
-    try { const svg = { svg: F.avatar(P(t.player)) }, png = await X.draw(x, i, x.src.url ? x.src : svg, x.fsrc.url ? x.fsrc : svg, svg, [...(D.team.logo ? [{ url: store.photoUrl(D.team.logo) }] : smy(D.team.name) ? [{ url: 'logo.png' }] : []), { svg: T.crest(D.team.name) }]); await saver.save({ filename: `roportaj-${i + 1}.png`, data: png }); toast('Kare hazır. Diğerleri için kaydırıp tekrar indir.'); }
-    catch (e) { if (e?.code !== 'declined') toast(e?.code === 'host_unavailable' ? 'Bu uygulamada indirilemiyor. Sayfayı tarayıcıda aç.' : 'Görsel indirilemedi. Ekran görüntüsü alabilirsin.'); }
-    b.disabled = false;
+  postsend: d => { show('post', d.id); drawShots(d.id, false); },
+  shtall: d => { document.querySelectorAll('[data-act=shtall]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === d.v)); drawShots(dstate.id, d.v === '1'); },
+  shpick: d => { const s = shots[+d.i]; if (s) { s.on = !s.on; markShots(); } },
+  shsend: async () => {
+    const f = shots.filter(s => s?.on).map(s => new File([s.blob], s.name, { type: 'image/png' }));
+    try { await navigator.share({ files: f }); } catch (e) { if (e?.name !== 'AbortError') toast('Paylaşım açılamadı. İndirip galeriden paylaşabilirsin.'); }
+  },
+  shsave: async (d, b) => {
+    b.disabled = true; const l = shots.filter(s => s?.on);
+    try { for (const s of l) if (SITE) { const a = document.createElement('a'); a.href = s.url; a.download = s.name; a.click(); await new Promise(r => setTimeout(r, 400)); } else await saver.save({ filename: s.name, data: s.blob }); toast(l.length > 1 ? `${l.length} kare indirildi.` : 'Kare indirildi.'); }
+    catch (e) { if (e?.code !== 'declined') toast('İndirilemedi. Kareye basılı tutup kaydet.'); }
+    b.disabled = false; markShots();
   },
   retalk: () => { const [p, n] = dstate.k.split('|'); const own = $('#t-own').value, bg = val('t-bg'); show('talk', dstate.id, p + '|' + (+n + 1)); $('#t-own').value = own; $('#t-bg').value = bg; bgmark(); },
   deltalk: async d => { if (await save('del', 'talks/' + d.id)) { close(); toast('Röportaj silindi.'); } },
