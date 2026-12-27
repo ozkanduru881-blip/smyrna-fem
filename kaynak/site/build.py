@@ -2,7 +2,7 @@
 import os, shutil, subprocess, sys, json, re
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); O = R + '/site/dist'; N = sys.argv[1]
 shutil.rmtree(O, ignore_errors=True); os.makedirs(O)
-for f in 'app.css logic.js fun.js team.js post.js poster.js store.js app.js logo.png'.split(): shutil.copy(f'{R}/{f}', O)
+for f in 'app.css logic.js fun.js team.js post.js poster.js album.js store.js app.js logo.png'.split(): shutil.copy(f'{R}/{f}', O)
 shutil.copy(R + '/site/config.js', O)
 subprocess.run([N + '/.bin/esbuild', R + '/site/site-store.js', '--bundle', '--minify', '--format=iife', f'--outfile={O}/site-store.js', '--log-level=error'], check=True, env={**os.environ, 'NODE_PATH': N})
 h = open(R + '/index.html').read().replace('  <claude-share></claude-share>\n', '')

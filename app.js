@@ -217,6 +217,44 @@ async function drawShots(id, tall) {
     }
   } catch { if (run === shotRun) toast('Kareler hazırlanamadı, pencereyi kapatıp tekrar dene.'); }
 }
+/* maç postu: her maçın yazdıkların sayfa açık kaldığı sürece durur */
+const albums = {}; let AL = null, alT;
+function album(m) {
+  const a = albums[m.id] ||= { style: 'smyrna', tall: false, ed: {}, extra: 1, n: {} }, ph = photosOf(m), V = L.tally(m, D.votes, 'mvp').filter(x => P(x[0])), best = V.length ? L.winners(V) : [], as = scorers(m, 'assists'), g = Object.entries(m.goals || {}).filter(x => +x[1] && P(x[0])).sort((x, y) => y[1] - x[1]).slice(0, 9);
+  const mk = (key, k, title, text, more) => ({ key, k, title, text, on: true, ...more, ...a.ed[key] }), sg = (k, i) => H.SUG[k][(F.hash(m.id) + i) % H.SUG[k].length];
+  a.m = m; a.rows = g.map(([id, n]) => [short(P(id)), `${n} gol`]);
+  a.slides = [mk('kapak', 'kapak', F.after(m), m.summary && m.summary.length < 120 ? m.summary : sg('kapak', 0)[1], { asset: ph[0]?.asset }),
+    ...ph.slice(1, 9).map((x, i) => mk('f' + x.id, 'foto', ...sg('foto', i), { asset: x.asset })),
+    ...(g.length ? [mk('gol', 'gol', 'Golleri atanlar', as ? `Asistler: ${as}` : '')] : []),
+    ...(best.length ? [mk('mvp', 'mvp', best.map(nm).join(', '), H.SUG.mvp[0][1], { who: best[0] })] : []),
+    ...Array.from({ length: a.extra }, (_, i) => mk('y' + i, 'yazi', ...(i || !(m.summary?.length >= 120) ? sg('yazi', i) : ['Maçın özeti', m.summary.slice(0, 280)])))];
+  return a;
+}
+const alUrl = id => (id && store.photoUrl(id) ? [{ url: store.photoUrl(id) }] : null);
+function alInfo() {
+  const e = $('#al-rail'); if (!e) return; const i = Math.min(at(e), AL.slides.length - 1), s = AL.slides[i]; dots(e); if (AL.i === i) return; AL.i = i;
+  $('#al-t').value = s.title; $('#al-x').value = s.text; $('#al-on').checked = s.on; $('#al-no').textContent = `${i + 1}. karenin yazıları`;
+}
+async function drawAlbum(only) {
+  const a = AL; if (only == null) dropShots(); const run = shotRun, list = a.slides.map((s, i) => i).filter(i => only == null || i === only); if (only == null) shots = Array(a.slides.length).fill(null);
+  if (only != null && shots[only]) { URL.revokeObjectURL(shots[only].url); shots[only] = null; } markShots();
+  try {
+    for (const i of list) {
+      const s = a.slides[i], was = s.v = (s.v || 0) + 1, blob = await H.draw({ slide: { ...s }, style: a.style, tall: a.tall, crest: crestSrc(), group: groupName(), when: `${day(a.m.date)}${a.m.place ? ', ' + a.m.place : ''}`, a: sideInfo(a.m, 'a'), b: sideInfo(a.m, 'b'), sa: a.m.sa, sb: a.m.sb, rows: a.rows, photo: s.k === 'mvp' ? P(s.who) && faceSrc(P(s.who)) : alUrl(s.asset), back: alUrl(s.asset || photosOf(a.m)[0]?.asset) });
+      if (run !== shotRun || AL !== a) return; if (s.v !== was) continue;
+      shots[i] = { blob, url: URL.createObjectURL(blob), name: `mac-postu-${i + 1}.png`, on: s.on }; const im = document.querySelectorAll('#al-rail img')[i]; if (im) { im.src = shots[i].url; im.hidden = false; } markShots();
+    }
+  } catch { if (run === shotRun) toast('Post hazırlanamadı, pencereyi kapatıp tekrar dene.'); }
+}
+function openAlbum(id, i = 0) {
+  AL = album(M(id)); AL.i = -1; show('album', id); const e = $('#al-rail'); if (i) e.scrollLeft = i * e.clientWidth; alInfo(); drawAlbum();
+}
+// Kutulardaki yazıyı kareye işler
+function alEdit(now) {
+  const s = AL.slides[AL.i]; if (!s) return; s.title = $('#al-t').value; s.text = $('#al-x').value; s.on = $('#al-on').checked; AL.ed[s.key] = { title: s.title, text: s.text, on: s.on };
+  const i = AL.i, a = AL; s.v = (s.v || 0) + 1; if (shots[i]) { URL.revokeObjectURL(shots[i].url); shots[i] = null; markShots(); } a.wait ||= new Set(); a.wait.add(i); clearTimeout(alT);
+  alT = setTimeout(() => { const w = [...a.wait]; a.wait.clear(); if (AL === a && $('#al-rail')) w.forEach(drawAlbum); }, now ? 0 : 350);
+}
 let postSig = '', postT;
 function paintPost() {
   clearTimeout(postT); const e = $('#po-img'); if (!e) return; const m = M(PO.m); if (!m) return;
@@ -277,7 +315,7 @@ function resBox(m, full) {
   const g = scorers(m, 'goals'), as = scorers(m, 'assists'), W = V1.length ? L.winners(V1) : [];
   return `<article class="res">${head}${gallery(m)}${m.summary ? `<p class="txt">${esc(m.summary)}</p>` : ''}${g ? `<p><b>Goller:</b> ${esc(g)}</p>` : ''}${as ? `<p><b>Asistler:</b> ${esc(as)}</p>` : ''}
     <div class="cols">${V1.length ? `<div class="award"><div class="who">${pic(P(W[0]))}</div><div><h3>Haftanın oyuncusu: ${esc(W.map(nm).join(', '))}</h3>${bars(V1, '')}</div></div>` : '<p class="soft">Haftanın oyuncusu için henüz oy yok.</p>'}${V2.length ? `<div class="award flop"><div class="who">${pic(P(L.winners(V2)[0]))}<em>Kazma</em></div><div><h3>Haftanın kazması: ${esc(L.winners(V2).map(nm).join(', '))}</h3>${bars(V2, 'g')}</div></div>` : ''}</div>
-    <div class="row"><button class="btn hot" data-act="vote" data-id="${esc(m.id)}">${mine ? 'Oyunu değiştir' : 'Oy ver'}</button><button class="btn" data-act="share" data-k="result" data-id="${esc(m.id)}">WhatsApp’a gönder</button><button class="btn" data-act="result" data-id="${esc(m.id)}">Düzenle</button><span class="soft">${n} kişi oy verdi</span></div>${talkBox(m)}</article>`;
+    <div class="row"><button class="btn hot" data-act="vote" data-id="${esc(m.id)}">${mine ? 'Oyunu değiştir' : 'Oy ver'}</button><button class="btn" data-act="album" data-id="${esc(m.id)}">Maç postu yap</button><button class="btn" data-act="share" data-k="result" data-id="${esc(m.id)}">WhatsApp’a gönder</button><button class="btn" data-act="result" data-id="${esc(m.id)}">Düzenle</button><span class="soft">${n} kişi oy verdi</span></div>${talkBox(m)}</article>`;
 }
 function selbar(m, ids) {
   const p = P(sel), on = ids.has(sel), t = on && L.team(m.line[sel]);
@@ -518,6 +556,14 @@ teamF(last, m ? L.sizes(m) : last ? L.sizes(last).map((_, i, s) => Math.max(...s
         return save('set', `talks/${id}~${p}`, { match: id, player: p, at: old?.at || Date.now(), bg: val('t-bg'), qa: out }).then(ok => (ok && toast('Röportaj baskıda.'), ok));
       }];
   },
+  album: () => ['Maç postu', `<div class="f"><span>Tasarım</span><div class="row">${H.STYLES.map(([v, t]) => `<button type="button" class="btn seg" data-act="alset" data-k="style" data-v="${v}" aria-pressed="${AL.style === v}">${t}</button>`).join('')}</div></div>
+    <div class="f"><span>Boyut</span><div class="row"><button type="button" class="btn seg" data-act="alset" data-k="tall" data-v="" aria-pressed="${!AL.tall}">Gönderi</button><button type="button" class="btn seg" data-act="alset" data-k="tall" data-v="1" aria-pressed="${AL.tall}">Hikâye</button></div></div>
+    <div class="post"><div class="rail ${AL.tall ? 'tall' : ''}" id="al-rail" tabindex="0" role="group" aria-label="Postun kareleri, kaydırılabilir">${AL.slides.map((s, i) => `<section class="sl"><img alt="${i + 1}. kare" hidden></section>`).join('')}</div>
+    <div class="dots"><button type="button" class="arr" data-act="slide" data-s="-1" aria-label="Önceki kare">‹</button><span>${AL.slides.map(() => '<i></i>').join('')}</span><button type="button" class="arr" data-act="slide" data-s="1" aria-label="Sonraki kare">›</button></div></div>
+    <h3 id="al-no"></h3>${fld('al-t', 'Başlık', '<input id="al-t" maxlength="80" autocomplete="off">')}${fld('al-x', 'Açıklama', '<textarea id="al-x" rows="3" maxlength="280"></textarea>')}
+    <label class="ck"><input type="checkbox" id="al-on"><span>Bu kare posta girsin</span></label>
+    <div class="row"><button type="button" class="btn" data-act="alsug">Başka yazı öner</button>${AL.extra < 4 ? '<button type="button" class="btn" data-act="aladd">Yazı karesi ekle</button>' : ''}</div>
+    <div class="row">${canSend() ? '<button type="button" class="btn hot" data-act="shsend" data-l="Paylaş" disabled>Hazırlanıyor</button>' : ''}${saver || SITE ? `<button type="button" class="btn ${canSend() ? '' : 'hot'}" data-act="shsave" data-l="İndir" disabled>Hazırlanıyor</button>` : ''}<button type="button" class="btn" data-act="close">Kapat</button></div>`],
   post: () => ['Postu paylaş', `<div class="row"><button type="button" class="btn seg" data-act="shtall" data-v="0" aria-pressed="true">Gönderi</button><button type="button" class="btn seg" data-act="shtall" data-v="1" aria-pressed="false">Hikâye</button></div>
     <p class="soft">İstemediğin karenin işaretini dokunarak kaldır.</p><div id="shots"></div>
     <div class="row">${canSend() ? '<button type="button" class="btn hot" data-act="shsend" data-l="Paylaş" disabled>Hazırlanıyor</button>' : ''}${saver || SITE ? `<button type="button" class="btn ${canSend() ? '' : 'hot'}" data-act="shsave" data-l="İndir" disabled>Hazırlanıyor</button>` : ''}<button type="button" class="btn" data-act="close">Kapat</button></div>`],
@@ -610,7 +656,8 @@ const close = () => dlg.close();
 dlg.addEventListener('close', () => { if (dlg.open) return; dstate = null; dlg.innerHTML = ''; dropShots(); if (crop) { URL.revokeObjectURL(crop.im.src); crop = null; } });
 const walink = () => { const g = $('#w-go'); if (g) g.href = 'https://wa.me/?text=' + encodeURIComponent($('#w-txt').value); };
 const bgmark = () => dlg.querySelectorAll('.bgs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === $('#t-bg').value));
-dlg.addEventListener('input', e => { if (e.target.id === 't-bg') bgmark(); walink(); });
+dlg.addEventListener('scroll', e => { if (e.target.id === 'al-rail') alInfo(); }, true);
+dlg.addEventListener('input', e => { if (e.target.id.startsWith('al-')) return alEdit(e.target.id === 'al-on'); if (e.target.id === 't-bg') bgmark(); walink(); });
 dlg.addEventListener('change', async e => {
   if (e.target.id === 'c-bak') { const f = e.target.files[0]; if (!f) return; try { legacy = await readBackup(f); show('create'); } catch { toast('Bu dosya bir takım yedeği değil.'); } }
   if (e.target.id === 'l-who') show('login', dstate.id, e.target.value);
@@ -647,6 +694,10 @@ const A = {
   resize: async d => { if (await save('update', 'matches/' + cur().id, { size: +d.a, sizeB: +d.b })) toast(`Maç ${vs(d.a, d.b)} oldu. Biri daha gelirse Maçı düzenle’den değiştir.`); },
   bgsel: d => { $('#t-bg').value = d.v; bgmark(); },
   slide: (d, b) => { const e = b.closest('.post').querySelector('.rail'); e.scrollTo({ left: (at(e) + +d.s) * e.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
+  album: d => openAlbum(d.id),
+  alset: d => { AL[d.k] = d.k === 'tall' ? !!d.v : d.v; document.querySelectorAll(`[data-act=alset][data-k=${d.k}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v)); const e = $('#al-rail'), i = at(e); e.classList.toggle('tall', AL.tall); e.scrollLeft = i * e.clientWidth; drawAlbum(); },
+  alsug: () => { const s = AL.slides[AL.i], l = H.SUG[s.k], n = AL.n[s.key] = (AL.n[s.key] ?? l.findIndex(x => x[1] === s.text)) + 1, [t, x] = l[n % l.length]; if (t) $('#al-t').value = t; $('#al-x').value = x; alEdit(true); },
+  aladd: () => { AL.extra++; openAlbum(AL.m.id, AL.slides.length); },
   postsend: d => { show('post', d.id); drawShots(d.id, false); },
   shtall: d => { document.querySelectorAll('[data-act=shtall]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === d.v)); drawShots(dstate.id, d.v === '1'); },
   shpick: d => { const s = shots[+d.i]; if (s) { s.on = !s.on; markShots(); } },
