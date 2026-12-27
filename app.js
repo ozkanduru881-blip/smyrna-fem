@@ -33,6 +33,8 @@ const opens = () => D.matches.filter(m => m.status !== 'done').sort((a, b) => (a
 const dones = () => D.matches.filter(m => m.status === 'done').sort((a, b) => (a.date < b.date ? 1 : -1));
 let curId = null;
 const cur = () => opens().find(m => m.id === curId) || opens()[0];
+// Tarihi gelmemiş maç varken sıradaki maç açılmaz, maç başlamadan sonuç girilmez
+const ahead = () => D.matches.filter(m => new Date(m.date) > Date.now()).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
 const M = id => D.matches.find(m => m.id === id);
 const fmt = (d, o) => new Intl.DateTimeFormat('tr-TR', o).format(new Date(d));
 const day = d => fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }), hour = d => fmt(d, { hour: '2-digit', minute: '2-digit' });
@@ -72,7 +74,7 @@ const V = {
   mac() {
     const m = cur(), last = dones()[0];
     if (!active().length) return welcome();
-    if (!m) return `<div class="front"><div class="wrap"><h1>Saha boş, ayaklar kaşınıyor</h1><p class="when">Tarihi ve sahayı gir, bakalım kim sözünde duracak.</p><div class="row"><button class="btn hot big" data-act="match">Maç oluştur</button></div></div></div>` + lastBox(last);
+    if (!m) return `<div class="front"><div class="wrap"><h1>Saha boş, ayaklar kaşınıyor</h1><p class="when">Tarihi ve sahayı gir, bakalım kim sözünde duracak.</p>${ahead() ? `<p><b>Sıradaki maçı ${esc(day(ahead().date))}, ${hour(ahead().date)} maçından sonra açabilirsin.</b></p>` : '<div class="row"><button class="btn hot big" data-act="match">Maç oluştur</button></div>'}</div></div>` + lastBox(last);
     const a = att(m), mine = me() && a.by[me().id]?.s, all = opens(), past = new Date(m.date) < Date.now();
     const st = !me() ? 'Cevap vermek için önce kim olduğunu seç.' : mine === 'yes' ? (a.reserve.includes(me()) ? `Yedeksin, sıran ${a.reserve.indexOf(me()) + 1}.` : 'Kadrodasın, krampona sarıl.') : mine === 'no' ? `Bu maçta yoksun. Bahane makinesi diyor ki: “${F.excuse(m, me().id)}.”` : mine === 'maybe' ? 'Belki dedin. Belki ile kadro kurulmuyor.' : `${me().name}, geliyor musun?`;
     const B = (s, t) => `<button class="btn big" data-act="rsvp" data-s="${s}" id="r-${s}" aria-pressed="${mine === s}">${t}</button>`;
@@ -410,6 +412,7 @@ const teamF = (m, sz) => ['a', 'b'].map((s, i) => { const c = COL[m?.['c' + s]] 
 const sides = () => ({ na: val('m-na'), nb: val('m-nb'), ca: val('m-ca'), cb: val('m-cb') });
 const sidesOk = () => { const x = sides(), t = !x.na || !x.nb ? 'İki takıma da ad yaz.' : x.na.toLocaleLowerCase('tr') === x.nb.toLocaleLowerCase('tr') ? 'İki takımın adı farklı olmalı.' : x.ca === x.cb ? 'İki takıma farklı renk seç.' : ''; if (t) toast(t); return !t; };
 const OWN = 'Maç hakkında düşüncelerin neler?';
+const dirtyM = m => D.rsvp.some(r => r.match === m.id) || D.games.some(r => r.match === m.id) || Object.values(m.line || {}).some(Boolean);
 const W = {
   join: () => ['Takıma gir', fld('j-code', 'Takım kodu', inp('j-code', '', 'required maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Örneğin K7M2QX"'), 'Kodu kaptan ya da takımdan biri verir.') + foot('Devam'), async () => {
     const c = T.clean(val('j-code')); if (c.length !== 6) { toast('Takım kodu 6 karakter olmalı.'); return false; }
@@ -516,11 +519,15 @@ const W = {
     const m = M(id), last = m || opens().at(-1) || dones()[0], d = m ? new Date(m.date) : last ? new Date(last.date) : new Date();
     if (!m) { if (last) do d.setDate(d.getDate() + 7); while (d < Date.now()); else { d.setDate(d.getDate() + 1); d.setHours(21, 0); } }
     const s = iso(d);
-    return [m ? 'Maçı düzenle' : 'Yeni maç', `<div class="two">${fld('m-day', 'Gün', inp('m-day', s.slice(0, 10), 'type="date" required'))}${fld('m-hour', 'Saat', inp('m-hour', s.slice(11), 'type="time" required'))}</div>` +
+    return [m ? 'Maçı düzenle' : 'Yeni maç', `<div class="two">${fld('m-day', 'Gün', inp('m-day', s.slice(0, 10), 'type="date" required'))}${fld('m-hour', 'Saat', inp('m-hour', s.slice(11), 'type="time" required'))}</div>` + (m && dirtyM(m) ? `<label class="ck" id="m-clr" data-d="${s.slice(0, 10)}" hidden><input type="checkbox" id="m-new" checked><span>Gün değişti: gelenler, kadro ve taş kâğıt makas sıfırlansın</span></label>` : '') +
       fld('m-place', 'Saha', inp('m-place', last?.place, 'maxlength="60" placeholder="Saha adı veya semt"')) +
 teamF(last, m ? L.sizes(m) : last ? L.sizes(last).map((_, i, s) => Math.max(...s)) : [7, 7]) + `<p class="soft">Sayılar farklı olabilir, örneğin 7’ye 6. İki takım dolunca sonradan gelenler yedeğe düşer.</p>` +
       fld('m-note', 'Not', inp('m-note', m?.note, 'maxlength="140" placeholder="İsteğe bağlı"')) + foot('Kaydet', m ? `<button type="button" class="btn" data-act="result" data-id="${esc(id)}">Sonucu gir</button><button type="button" class="btn bad" data-act="ask" data-k="delmatch" data-id="${esc(id)}">Maçı sil</button>` : ''),
-      async () => { if (!sidesOk()) return false; const x = { ...sides(), date: val('m-day') + 'T' + val('m-hour'), place: val('m-place'), size: +val('m-sizea'), sizeB: +val('m-sizeb'), note: val('m-note') }; const nid = id || uid(); if (!m) { x.status = 'open'; x.line = {}; } const ok = await save(m ? 'update' : 'set', 'matches/' + nid, x); if (ok) curId = nid; return ok; }];
+      async () => { if (!sidesOk()) return false; const x = { ...sides(), date: val('m-day') + 'T' + val('m-hour'), place: val('m-place'), size: +val('m-sizea'), sizeB: +val('m-sizeb'), note: val('m-note') }; const nid = id || uid(); if (!m) { x.status = 'open'; x.line = {}; } const clr = m && $('#m-clr') && !$('#m-clr').hidden && $('#m-new').checked;
+        if (clr) { x.line = Object.fromEntries(Object.keys(m.line || {}).map(k => [k, null])); x.reminded = null; }
+        const ok = await save(m ? 'update' : 'set', 'matches/' + nid, x); if (!ok) return false; curId = nid;
+        if (clr) { undo = undo.filter(u => u.m !== nid); for (const c of ['rsvp', 'games']) for (const r of D[c].filter(r => r.match === nid)) if (!await save('del', c + '/' + r.id)) return false; toast('Maç yeni güne alındı. Herkes yeniden cevap versin.'); }
+        return true; }];
   },
   status: id => { const m = cur(), s = att(m).by[id]?.s; return [nm(id), `<p class="soft">${esc(day(m.date))} maçı için durumu</p><div class="stackf">${[['yes', 'Geliyor'], ['maybe', 'Belki'], ['no', 'Gelemiyor'], ['', 'Cevap yok']].map(([k, t]) => `<button type="button" class="btn ${(s || '') === k ? 'hot' : ''}" data-act="setst" data-id="${esc(id)}" data-s="${k}">${t}</button>`).join('')}</div>`, null]; },
   result: id => {
@@ -659,6 +666,7 @@ const bgmark = () => dlg.querySelectorAll('.bgs button').forEach(b => b.setAttri
 dlg.addEventListener('scroll', e => { if (e.target.id === 'al-rail') alInfo(); }, true);
 dlg.addEventListener('input', e => { if (e.target.id.startsWith('al-')) return alEdit(e.target.id === 'al-on'); if (e.target.id === 't-bg') bgmark(); walink(); });
 dlg.addEventListener('change', async e => {
+  if (e.target.id === 'm-day' && $('#m-clr')) $('#m-clr').hidden = e.target.value === $('#m-clr').dataset.d;
   if (e.target.id === 'c-bak') { const f = e.target.files[0]; if (!f) return; try { legacy = await readBackup(f); show('create'); } catch { toast('Bu dosya bir takım yedeği değil.'); } }
   if (e.target.id === 'l-who') show('login', dstate.id, e.target.value);
   if (e.target.id === 'c-logo') { const f = e.target.files[0]; if (!f) return; try { const b = await T.png(f); if (!$('#c-prev')) return; logoBlob = b; $('#c-prev').innerHTML = `<img class="crest" src="${URL.createObjectURL(b)}" alt="Seçilen logo">`; } catch { toast('Bu görsel açılamadı. PNG veya JPG seç.'); } }
@@ -683,8 +691,8 @@ dlg.addEventListener('submit', async e => {
 /* eylemler */
 const setRsvp = (id, s) => { const m = cur(), key = `rsvp/${m.id}~${id}`, was = att(m).by[id]?.s; if ((was || '') === s) return; return s ? save('set', key, { match: m.id, player: id, s, at: Date.now() }) : save('del', key); };
 const A = {
-  close, group: () => D.team && show('team'), who: () => me() && show('me'), bulk: () => show('bulk'), player: d => show('player', d.id, d.id ? undefined : uid()), match: d => show('match', d.id), status: d => (cap() || d.id === me().id ? show('status', d.id) : toast('Herkes kendi cevabını verir. Başkası adına yalnızca kaptan girebilir.')),
-  result: d => show('result', d.id), ask: d => show('ask', d.id, d.k), vote: d => show('vote', d.id), share: d => show('share', d.id || cur().id, d.k),
+  close, group: () => D.team && show('team'), who: () => me() && show('me'), bulk: () => show('bulk'), player: d => show('player', d.id, d.id ? undefined : uid()), match: d => { const w = !d.id && ahead(); return w ? toast(`Önce ${day(w.date)} maçı oynansın, sıradakini sonra açarsın.`) : show('match', d.id); }, status: d => (cap() || d.id === me().id ? show('status', d.id) : toast('Herkes kendi cevabını verir. Başkası adına yalnızca kaptan girebilir.')),
+  result: d => { const m = M(d.id); return m.status !== 'done' && new Date(m.date) > Date.now() ? toast(`Maç daha oynanmadı. Sonucu ${day(m.date)}, ${hour(m.date)} sonrasında girebilirsin.`) : show('result', d.id); }, ask: d => show('ask', d.id, d.k), vote: d => show('vote', d.id), share: d => show('share', d.id || cur().id, d.k),
   talk: d => {
     const all = played(M(d.id)), mine = me().id; if (!all.length) return toast('Bu maçta oynayan oyuncu görünmüyor. Önce sonucu düzenle.');
     if (!cap() && !all.includes(mine)) return toast('Bu maçta oynamadın, mikrofon oynayanlarda.');
