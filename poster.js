@@ -53,10 +53,15 @@ const G = {
     if (ph) {
       X.cover(c, ph, 0, 0, W, H, .3); const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#00123acc'); g.addColorStop(.25, '#00123a22'); g.addColorStop(.48, '#00123a55'); g.addColorStop(.72, '#00123ae6'); g.addColorStop(1, '#00123a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
       G.logo(c, lg, W / 2, top + 95, 230);
-    } else if (o.style === 'duello' && o.faces.length === 2) {
-      const h = o.tall ? 640 : 470, y = mid - h / 2 + 30, ims = await Promise.all(o.faces.map((f, i) => G.first(f, i ? o.b.bg : o.a.bg)));
-      ims.forEach((im, i) => { const x = i ? 550 : 60, t = i ? o.b : o.a; c.save(); c.beginPath(); c.rect(x, y, 470, h); c.clip(); c.fillStyle = '#fff'; c.fillRect(x, y, 470, h); c.globalAlpha = .55; c.fillStyle = t.bg; c.fillRect(x, y, 470, h); c.globalAlpha = 1; if (im) X.cover(c, im, x, y, 470, h, .1); c.restore(); c.fillStyle = t.bg; c.fillRect(x, y + h - 12, 470, 12); });
-      G.logo(c, lg, W / 2, y + h - 125, 210);
+    } else if (o.style === 'duello') {
+      const h = o.tall ? 640 : 470, y = mid - h / 2 + 30, ims = await Promise.all(o.shirts.map((f, i) => G.first([f], i ? o.b.bg : o.a.bg)));
+      ims.forEach((im, i) => {
+        const x = i ? 550 : 60, t = i ? o.b : o.a, q = x + 235, cy = y + h / 2 - 36; c.fillStyle = '#fff'; c.fillRect(x, y, 470, h); c.globalAlpha = .4; c.fillStyle = t.bg; c.fillRect(x, y, 470, h); c.globalAlpha = 1;
+        if (im) c.drawImage(im, q - 195, cy - 219, 390, 439); // forma, sırt numarasıyla
+        c.font = '165px ' + G.T; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 15; c.strokeStyle = '#00123a'; c.strokeText(i ? '7' : '10', q, cy + 28); c.fillStyle = '#fff'; c.fillText(i ? '7' : '10', q, cy + 28);
+        c.fillStyle = t.bg; c.fillRect(x, y + h - 12, 470, 12);
+      });
+      G.logo(c, lg, W / 2, y + h - 95, 190);
     } else { G.wings(c, W, mid + 20, o.tall ? 1.05 : .98); G.logo(c, lg, W / 2, mid, 540); }
     const b = H - (o.tall ? 330 : 90), hy = b - 450;
     G.text(c, up(o.head), W / 2, hy, 980, 190, '#fff');

@@ -192,10 +192,8 @@ const lineupImg = m => { const r = rps(m); return G.lineup({ title: 'Maç kadros
 const PO = { m: '', style: 'logo', tall: false, head: null, sub: null, photo: '', file: null };
 const heads = m => (m.status === 'done' ? 'Maç sonucu' : 'Maç günü'), subs0 = m => (m.status === 'done' ? F.after(m) : F.before(m, fmt(m.date, { weekday: 'long' })));
 function matchImg(m, o = {}) {
-  const best = s => L.line(m).filter(x => P(x.id) && L.team(x) === s).map(x => P(x.id)).sort((x, y) => PW[y.id] - PW[x.id])[0], l = roster0(), x = best('a') || l[0], y = best('b') || l.find(p => p !== x);
-  return G.match({ style: 'logo', head: heads(m), sub: subs0(m), ...o, crest: crestSrc(), group: groupName(), a: sideInfo(m, 'a'), b: sideInfo(m, 'b'), faces: x && y ? [faceSrc(x), faceSrc(y)] : [], score: m.status === 'done' ? `${+m.sa}–${+m.sb}` : '', date: fmt(m.date, { day: 'numeric', month: 'long' }), hour: hour(m.date), place: m.place });
+  return G.match({ style: 'logo', head: heads(m), sub: subs0(m), ...o, crest: crestSrc(), group: groupName(), a: sideInfo(m, 'a'), b: sideInfo(m, 'b'), shirts: [{ svg: shirt('') }, { svg: shirt('') }], score: m.status === 'done' ? `${+m.sa}–${+m.sb}` : '', date: fmt(m.date, { day: 'numeric', month: 'long' }), hour: hour(m.date), place: m.place });
 }
-const roster0 = () => active().sort((a, b) => PW[b.id] - PW[a.id]);
 let img = null; // hazır görsel: {blob, url, name}
 const setImg = (el, blob, name) => { if (img) URL.revokeObjectURL(img.url); img = { blob, name, url: URL.createObjectURL(blob) }; el.src = img.url; el.hidden = false; };
 const fileOf = () => new File([img.blob], img.name, { type: 'image/png' });

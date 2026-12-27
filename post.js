@@ -32,7 +32,7 @@ const X = {
   // src: {url} ya da {svg}
   async image(src, kit) {
     if (src.url) { const r = await fetch(src.url); if (!r.ok) throw new Error('foto'); return createImageBitmap(await r.blob()); }
-    const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src.svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1215" ').replace(/var\(--kit,[^)]*\)/g, kit));
+    const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src.svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1215" ').replace(/var\(--kit[^)]*\)/g, kit));
     await im.decode(); return im;
   },
   async draw(d, i, src, face, fallback, crest, tall) {
