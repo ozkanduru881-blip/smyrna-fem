@@ -160,9 +160,11 @@ const roster = () => active().filter(p => !filt || p.pos === filt).sort((a, b) =
 const welcome = () => `<div class="front"><div class="wrap duo"><div class="lead"><h1>Transfer dönemi açıldı</h1><p class="when" style="max-width:34ch">Arkadaşlarını tek tek ekle, fotoğraflarını koy, özelliklerini ayarla. Acelen varsa isimleri toplu yapıştır.</p><div class="row"><button class="btn hot big" data-act="player">Oyuncu ekle</button><button class="btn big" data-act="bulk">Toplu ekle</button>${demo ? '' : '<button class="btn big" data-act="demo">Örnekle gez</button>'}</div></div>${poster([{ id: 'ornek3', look: 1 }, { id: 'ornek8', look: 0 }], ['Sen', 'Rakip'])}</div></div>
   <div class="wrap"><section class="cols"><div><h3>Maçı kur</h3><p>Tarih ve sahayı gir. Herkes geliyorum ya da gelemem desin, fazlası yedeğe düşsün.</p></div><div><h3>Takımları ayır</h3><p>Güçlere göre dengeli iki takım kurulsun, sen kartları sürükleyip değiştir.</p></div><div><h3>Maçı konuş</h3><p>Haftanın oyuncusunu ve kazmasını seçin, maç sonu röportajı verin.</p></div></section></div>`;
 const PEN = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 17l1-4L14 3l3 3L7 16z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+// Takım afişinde kişi yerine takım renginde forma durur
+const shirt = n => `<svg class="shirt" viewBox="0 0 240 232" aria-hidden="true"><g stroke="#00123a" stroke-width="7" stroke-linejoin="round"><path d="M84 18 18 48 4 112l42 12 10-26v126h128V98l10 26 42-12-14-64-66-30c-8 20-64 20-72 0Z" fill="var(--kit)"/><path d="M84 18c8 20 64 20 72 0l12 6c-10 36-86 36-96 0Z" fill="#fff"/><path d="m4 112 42 12 5-15L8 96ZM236 112l-42 12-5-15 43-13Z" fill="#fff"/></g><text x="120" y="176" text-anchor="middle" font-size="104" fill="#fff" stroke="#00123a" stroke-width="9" paint-order="stroke" stroke-linejoin="round">${n}</text></svg>`;
 function poster(ps, names, m) {
   const tag = t => (m ? `<button data-act="names" data-id="${esc(m.id)}" aria-label="${esc(t)}, takım adını ve rengini değiştir"><span>${esc(t)}</span>${PEN}</button>` : `<b>${esc(t)}</b>`);
-  return `<div class="poster" ${m ? tint(m) : 'aria-hidden="true"'}><div class="a">${pic(ps[0])}${tag(names[0])}</div><i aria-hidden="true">VS</i><div class="b">${pic(ps[1])}${tag(names[1])}</div></div>`;
+  return `<div class="poster" ${m ? tint(m) : 'aria-hidden="true"'}><div class="a">${m ? shirt(10) : pic(ps[0])}${tag(names[0])}</div><i aria-hidden="true">VS</i><div class="b">${m ? shirt(7) : pic(ps[1])}${tag(names[1])}</div></div>`;
 }
 /* ilk vuruş: taş kâğıt makas */
 const RPS = { t: 'Taş', k: 'Kâğıt', m: 'Makas' }, SAY = { t: 'Taş makası kırdı', k: 'Kâğıt taşı sardı', m: 'Makas kâğıdı kesti' };
@@ -246,11 +248,7 @@ function awards() {
 }
 // Birkaç kişi eksikse maçı gelen sayıya uydurmayı öner
 function short7(m, a) { const n = a.main.length; return n < a.cap && n >= a.cap - 3 && n >= 8 ? `<button class="btn" data-act="resize" data-a="${Math.ceil(n / 2)}" data-b="${Math.floor(n / 2)}">${vs(Math.ceil(n / 2), Math.floor(n / 2))} oynayalım</button>` : ''; }
-function versus(m, a) {
-  const best = l => [...l].sort((x, y) => PW[y.id] - PW[x.id]), on = L.line(m).filter(o => P(o.id)), T = s => best(on.filter(o => L.team(o) === s).map(o => P(o.id)))[0];
-  const l = best(a.main.length > 1 ? a.main : active()), x = T('a') || l[0], y = T('b') || l.find(p => p !== x);
-  return x && y ? poster([x, y], [m.na, m.nb], m) : '';
-}
+const versus = m => poster(null, [m.na, m.nb], m);
 /* röportaj */
 const talksOf = m => D.talks.filter(t => t.match === m.id && P(t.player)).sort((a, b) => a.at - b.at);
 function talkCtx(m, p) {
