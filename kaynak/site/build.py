@@ -10,3 +10,9 @@ h = re.sub(r'<meta name="claude:search"[^>]*>', '<meta name="description" conten
 h = h.replace('<script src="logic.js">', '<script src="config.js"></script>\n<script src="site-store.js"></script>\n<script src="logic.js">')
 open(O + '/index.html', 'w').write(h)
 json.dump({'name': 'Halı Saha Kadro', 'short_name': 'Halı Saha', 'start_url': '.', 'display': 'standalone', 'background_color': '#00286b', 'theme_color': '#00123a', 'icons': [{'src': 'logo.png', 'sizes': '530x539', 'type': 'image/png'}]}, open(O + '/manifest.json', 'w'), ensure_ascii=False)
+# web/: smyrna-fem.web.app adresine konan küçük kapı sayfası. Kodları GitHub Pages'ten yükler, böylece güncelleme için yeniden kurmak gerekmez.
+# index.html'in yapısı (ör. yeni bir script etiketi) değişirse Firebase Hosting'e yeniden konmalıdır.
+G = 'https://ozkanduru881-blip.github.io/smyrna-fem/'; B = O + '/../web'; shutil.rmtree(B, ignore_errors=True); os.makedirs(B)
+w = re.sub(r'(<script src="|<link rel="stylesheet" href=")(?!https:)', lambda x: x[1] + G, h).replace(G + 'logo.png"><meta property="og:desc', 'https://smyrna-fem.web.app/logo.png"><meta property="og:desc')
+open(B + '/index.html', 'w').write(w)
+for f in ('logo.png', 'manifest.json'): shutil.copy(f'{O}/{f}', B)
