@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // Hesap adı "<oyuncu>.<sıra>@<takım>.hs.invalid"; kilit belgesi hesabın o oyuncuya ait olduğunu doğrular.
+    function pid() { return request.auth.token.email.split('@')[0].split('[.]')[0]; }
+    function tidOf() { return request.auth.token.email.split('@')[1].split('[.]')[0]; }
+    function lock(t) { return /databases/$(db)/documents/teams/$(t)/locks/$(pid()); }
+    function member(t) { return request.auth != null && tidOf() == t && exists(lock(t)) && get(lock(t)).data.uid == request.auth.uid; }
+    function cap(t) { return member(t) && get(/databases/$(db)/documents/teams/$(t)).data.captain == pid(); }
+
+    match /codes/{code} {
+      allow get: if true;
+      allow create: if request.resource.data.keys().hasOnly(['tid']) && cap(request.resource.data.tid) && get(/databases/$(db)/documents/teams/$(request.resource.data.tid)).data.code == code;
+    }
+    match /blobs/{id} {
+      allow get: if true;
+      allow create: if member(request.resource.data.tid) && request.resource.data.t in ['image/png', 'image/jpeg', 'image/webp'];
+      allow delete: if member(resource.data.tid);
+    }
+    match /teams/{t} {
+      allow get: if true; // takım kimliği tahmin edilemez, liste kapalıdır
+      allow create: if member(t) && request.resource.data.captain == pid();
+      allow update: if cap(t) && request.resource.data.captain == resource.data.captain && request.resource.data.code == resource.data.code;
+
+      match /locks/{p} {
+        allow read: if true;
+        allow create, update: if request.auth != null && tidOf() == t && pid() == p && request.resource.data.uid == request.auth.uid
+          && (resource == null || resource.data.uid == null || resource.data.uid == request.auth.uid);
+        allow update: if cap(t) && request.resource.data.uid == null;
+      }
+      match /players/{p} { allow read: if true; allow create, update: if member(t); }
+      match /matches/{m} { allow read, write: if member(t); }
+      match /photos/{x} { allow read, write: if member(t); }
+      match /rsvp/{x} {
+        allow read, delete: if member(t);
+        allow create, update: if member(t) && x == request.resource.data.match + '~' + request.resource.data.player && (request.resource.data.player == pid() || cap(t));
+      }
+      match /talks/{x} {
+        allow read, delete: if member(t);
+        allow create, update: if member(t) && x == request.resource.data.match + '~' + request.resource.data.player && (request.resource.data.player == pid() || cap(t));
+      }
+      match /votes/{x} {
+        allow read, delete: if member(t);
+        allow create, update: if member(t) && x == request.resource.data.match + '~' + request.resource.data.voter && request.resource.data.voter == pid();
+      }
+      match /games/{x} {
+        allow read, delete: if member(t);
+        allow create, update: if member(t) && (request.resource.data.player == null || request.resource.data.player == pid());
+      }
+    }
+  }
+}

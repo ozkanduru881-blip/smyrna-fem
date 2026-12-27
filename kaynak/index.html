@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halı Saha Kadro</title>
+<meta name="claude:search" content="Halı saha grubu için ortak maç uygulaması; takım kurma, takım koduyla katılma ve PIN ile giriş, Smyrna Fem FC lacivert, turuncu ve mor renklerinde, spor gazetesi havasında: katılım toplama, düzenlenebilir takım adı ve renkleri, ilk vuruş için taş kâğıt makas, haftanın, ayın ve yılın oyuncusu, karikatür yüzlü oyuncu çıkartmaları, sürüklenebilir taktik tahtası, güce göre dengeli otomatik kadro, manşetli maç sonuçları, maç fotoğrafları, saha üstünde kadro görseli, maç günü ve sonuç postu hazırlama, Instagram gönderisi tarzında komik maç sonu röportajları, haftanın oyuncusu oylaması ve istatistikler. Football five-a-side team picker, lineup builder and match tracker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="app.css">
+</head><body>
+<header class="top"><div class="wrap">
+  <button class="brand" data-act="group" id="brand" title="Takım bilgileri">Halı Saha</button>
+  <nav id="nav" aria-label="Bölümler"></nav>
+  <button class="me" data-act="who" id="me" hidden></button>
+  <claude-share></claude-share>
+</div></header>
+<div id="note" role="status"></div>
+<main id="view"><p class="wrap wait">Grup verileri yükleniyor…</p></main>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<input type="file" id="mfile" accept="image/*" multiple hidden>
+<div id="toast" popover="manual" role="status" aria-live="polite"></div>
+<script src="logic.js"></script>
+<script src="fun.js"></script>
+<script src="team.js"></script>
+<script src="post.js"></script>
+<script src="poster.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body></html>
