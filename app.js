@@ -65,7 +65,7 @@ async function save(kind, path, data) {
 /* kart */
 const pic = p => { const u = p.photo && store?.photoUrl(p.photo); return u ? `<img class="av ph" src="${esc(u)}" alt="" data-pid="${esc(p.id)}" draggable="false">` : F.avatar(p); };
 addEventListener('error', e => { const i = e.target; if (i.matches?.('img.crest')) i.outerHTML = T.crest(D.team?.name || gateT?.team.name); else if (i.matches?.('img.ph')) i.outerHTML = F.avatar(P(i.dataset.pid) || { id: i.dataset.pid }); }, true);
-const posT = k => L.POS[k] + (k !== 'KL' && L.GRP[k] ? ' (genel)' : '');
+const can = (p, k) => p.pos === k || L.alts(p).includes(k);
 const face = (p, pos) => `<span class="face"><span class="pw"><b>${PW[p.id] ?? p.power}</b><i>${esc(pos || p.pos)}</i></span>${pic(p)}<span class="nm">${esc(short(p))}</span></span>`;
 // Konsol kartı
 const tier = n => (n >= 85 ? 'leg' : n >= 75 ? 'gold' : n >= 65 ? 'sil' : 'bro');
@@ -120,7 +120,7 @@ const V = {
     const all = active(); if (!all.length) return welcome();
     const l = roster(), p = l.find(x => x.id === star) || l[0], n = PW[p.id], df = n - p.power, st = L.stats(D.players, D.matches, D.votes).list.find(x => x.id === p.id), cls = flip ? 'in' : ''; flip = false;
     return `<div class="con screen"><div class="wrap"><div class="row between"><h2>Oyuncu seç</h2><div class="row"><button class="btn hot" data-act="player">Yeni oyuncu</button><button class="btn" data-act="bulk">Toplu ekle</button></div></div>
-      <div class="row filt" role="group" aria-label="Mevkiye göre süz">${[['', 'Hepsi'], ...Object.entries(L.GRP)].filter(([k]) => !k || all.some(x => L.plays(x, k))).map(([k, t]) => `<button class="tag" data-act="filt" data-k="${k}" id="fi-${k}" aria-pressed="${filt === k}">${t}</button>`).join('')}</div>
+      <div class="row filt" role="group" aria-label="Mevkiye göre süz">${[['', 'Hepsi'], ...Object.entries(L.POS)].filter(([k]) => !k || all.some(x => can(x, k))).map(([k, t]) => `<button class="tag" data-act="filt" data-k="${k}" id="fi-${k}" aria-pressed="${filt === k}">${t}</button>`).join('')}</div>
       <div class="strip" id="strip">${l.map(x => `<button class="pc ${x === p ? 'cur' : ''}" data-act="star" data-id="${esc(x.id)}" aria-pressed="${x === p}" aria-label="${esc(x.name)}, ${L.POS[x.pos]}, güç ${PW[x.id]}">${face(x)}</button>`).join('')}</div>
       <div class="stage"><div class="hold"><button class="arr" data-act="step" data-s="-1" id="st-l" aria-label="Önceki oyuncu">‹</button>${big(p, n, cls)}<button class="arr" data-act="step" data-s="1" id="st-r" aria-label="Sonraki oyuncu">›</button></div>
       <div class="info"><div><h1>${esc(p.name)}</h1><p class="when">${L.POS[p.pos]}, ${TIER[tier(n)].toLocaleLowerCase('tr')} kart${df ? `. Form ${df > 0 ? '+' + df : '−' + -df}` : ''}</p>${L.alts(p).length ? `<p class="alts">Alternatif: ${esc(L.altText(p))}</p>` : ''}</div>
@@ -163,7 +163,7 @@ const V = {
     <section><h2>Oyuncu tablosu</h2><p class="soft">Sıralamak için başlığa dokun. HO: haftanın oyuncusu.</p><table><thead><tr><th scope="col">Oyuncu</th>${C.map(([k, t, s]) => `<th scope="col" ${k === sortBy ? 'aria-sort="descending"' : ''}><button data-act="sort" data-k="${k}" id="s-${k}" title="${t}" aria-label="${t}">${s || t}</button></th>`).join('')}</tr></thead><tbody>${l.map(s => `<tr><td>${esc(nm(s.id))}</td>${C.map(([k]) => `<td>${k === 'rate' ? (s.r.length ? s.rate.toFixed(1).replace('.', ',') : '–') : s[k]}</td>`).join('')}</tr>`).join('')}</tbody></table></section></div>`;
   },
 };
-const roster = () => active().filter(p => !filt || L.plays(p, filt)).sort((a, b) => PW[b.id] - PW[a.id] || a.name.localeCompare(b.name, 'tr'));
+const roster = () => active().filter(p => !filt || can(p, filt)).sort((a, b) => PW[b.id] - PW[a.id] || a.name.localeCompare(b.name, 'tr'));
 const welcome = () => `<div class="front"><div class="wrap duo"><div class="lead"><h1>Transfer dönemi açıldı</h1><p class="when" style="max-width:34ch">Arkadaşlarını tek tek ekle, fotoğraflarını koy, özelliklerini ayarla. Acelen varsa isimleri toplu yapıştır.</p><div class="row"><button class="btn hot big" data-act="player">Oyuncu ekle</button><button class="btn big" data-act="bulk">Toplu ekle</button>${demo ? '' : '<button class="btn big" data-act="demo">Örnekle gez</button>'}</div></div>${poster([{ id: 'ornek3', look: 1 }, { id: 'ornek8', look: 0 }], ['Sen', 'Rakip'])}</div></div>
   <div class="wrap"><section class="cols"><div><h3>Maçı kur</h3><p>Tarih ve sahayı gir. Herkes geliyorum ya da gelemem desin, fazlası yedeğe düşsün.</p></div><div><h3>Takımları ayır</h3><p>Güçlere göre dengeli iki takım kurulsun, sen kartları sürükleyip değiştir.</p></div><div><h3>Maçı konuş</h3><p>Haftanın oyuncusunu ve kazmasını seçin, maç sonu röportajı verin.</p></div></section></div>`;
 const PEN = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 17l1-4L14 3l3 3L7 16z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
@@ -488,10 +488,9 @@ const W = {
       <div id="p-zoomw" hidden>${fld('p-zoom', 'Yakınlaştır', '<input type="range" id="p-zoom" min="1" max="4" step="0.02" value="1">', 'Fotoğrafı kartın üstünde sürükleyerek ortala.')}</div>` : '<p class="soft">Fotoğraf eklemek için Editör yetkisi gerekiyor.</p>'}
       <button type="button" class="btn" data-act="look" id="p-lk" ${p.photo ? 'hidden' : ''}>Karikatürü değiştir</button><input type="hidden" id="p-look" value="${+p.look || 0}"><input type="hidden" id="p-ph" value="${esc(p.photo || '')}"></div>
       <div class="stackf">` + fld('p-name', 'Ad', inp('p-name', p.name, 'maxlength="30" required autocomplete="off"')) +
-      `<div class="two">${fld('p-pos', 'Mevki', `<select id="p-pos">${['KL', 'DF', 'OS', 'FV'].map(g => `<optgroup label="${L.GRP[g]}">${L.IN[g].map(k => `<option value="${k}" ${k === p.pos ? 'selected' : ''}>${posT(k)}</option>`).join('')}</optgroup>`).join('')}</select>`)}${fld('p-no', 'Forma no', inp('p-no', p.no, 'type="number" min="0" max="99" inputmode="numeric"'))}</div>` +
+      `<div class="two">${fld('p-pos', 'Mevki', `<select id="p-pos">${Object.entries(L.POS).map(([k, v]) => `<option value="${k}" ${k === p.pos ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}${fld('p-no', 'Forma no', inp('p-no', p.no, 'type="number" min="0" max="99" inputmode="numeric"'))}</div>` +
       `<details class="alt" id="p-alt" ${L.alts(p).length ? 'open' : ''}><summary>Alternatif mevkiler: <b id="p-altt">${esc(L.altText(p) || 'yok')}</b></summary><p class="soft">Gerektiğinde oynayabileceği yerlere dokun. Otomatik kadro önce asıl mevkiye, orası doluysa bunlara bakar.</p>
-        <div class="row"><button type="button" class="tag" data-act="altall" id="p-every" aria-pressed="${L.every(p)}">Her yerde oynar</button></div>
-        ${['DF', 'OS', 'FV', 'KL'].map(g => `<div role="group" aria-label="${L.GRP[g]}"><small>${L.GRP[g]}</small><div class="row">${L.IN[g].map(k => `<button type="button" class="tag" data-act="alt" data-k="${k}" ${k === p.pos ? 'hidden' : ''} aria-pressed="${L.alts(p).includes(k)}">${posT(k)}</button>`).join('')}</div></div>`).join('')}</details>` +
+        <div class="row">${Object.entries(L.POS).map(([k, v]) => `<button type="button" class="tag" data-act="alt" data-k="${k}" ${k === p.pos ? 'hidden' : ''} aria-pressed="${L.alts(p).includes(k)}">${v}</button>`).join('')}<button type="button" class="tag" data-act="altall" id="p-every" aria-pressed="${L.every(p)}">Her yerde oynar</button></div></details>` +
       `<div class="at all"><label for="p-power">Genel güç</label><input type="range" id="p-power" min="30" max="99" value="${L.overall(at, p.pos)}"><output id="p-out">${L.overall(at, p.pos)}</output></div>` +
       at.map((v, i) => `<div class="at"><label for="p-a${i}" id="p-l${i}">${(L.ATT[L.grp(p.pos)] || L.ATT._)[i]}</label><input type="range" id="p-a${i}" min="20" max="99" value="${v}"><output id="p-o${i}">${v}</output></div>`).join('') +
       '<p class="soft">Genel güç, mevkiye göre özelliklerden hesaplanır. Hepsini birden oynatmak için onu kaydır.</p>' +
@@ -507,7 +506,7 @@ const W = {
         return ok;
       }];
   },
-  bulk: () => ['Oyuncuları toplu ekle', fld('b-list', 'Her satıra bir isim', '<textarea id="b-list" required rows="9" placeholder="Ahmet&#10;Mehmet, DF, 75&#10;Ali, KL"></textarea>', 'İstersen virgülle mevki (KL, STP, SĞB, MO, SNT gibi) ve 30–99 arası güç ekle. Yazmazsan orta saha ve 70 olur.') + foot('Ekle'), async () => {
+  bulk: () => ['Oyuncuları toplu ekle', fld('b-list', 'Her satıra bir isim', '<textarea id="b-list" required rows="9" placeholder="Ahmet&#10;Mehmet, DF, 75&#10;Ali, KL"></textarea>', 'İstersen virgülle mevki (KL, DF, OS, SĞK, SLK, FV) ve 30–99 arası güç ekle. Yazmazsan orta saha ve 70 olur.') + foot('Ekle'), async () => {
     const have = new Set(active().map(p => p.name.toLocaleLowerCase('tr'))), rows = val('b-list').split('\n').map(s => s.split(/[,;\t]/).map(x => x.trim())).filter(r => r[0]); let n = 0, skip = 0;
     for (const [name, ...r] of rows) {
       const key = name.toLocaleLowerCase('tr'); if (have.has(key)) { skip++; continue; } have.add(key);
@@ -824,7 +823,7 @@ function attach(s) {
   timer = setTimeout(() => { failed = true; if (got.size < COLLS.length + 1) view.innerHTML = '<p class="wrap wait">Verilere şu an ulaşılamıyor. Bağlantı gelince sayfa kendiliğinden açılır.</p>'; else render(); }, 10000);
   const bad = () => { clearTimeout(timer); failed = true; if (got.size < COLLS.length + 1) view.innerHTML = '<p class="wrap wait">Verilere erişilemedi. Sayfayı yeniden aç.</p>'; else render(); };
   const on = (c, rows, cached) => {
-    if (store !== s) return; D[c] = c === 'matches' ? rows.map(norm) : c === 'locks' ? rows.filter(reg) : rows;
+    if (store !== s) return; D[c] = c === 'matches' ? rows.map(norm) : c === 'players' ? rows.map(L.std) : c === 'locks' ? rows.filter(reg) : rows;
     if (!cached || (c === 'team' ? rows : rows.length)) got.add(c);
     if (!cached) { fresh.add(c); if (fresh.size === COLLS.length + 1) { clearTimeout(timer); failed = false; } }
     if (!q) q = setTimeout(() => { q = 0; if (store === s) render(); }, 0);

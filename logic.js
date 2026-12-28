@@ -1,21 +1,19 @@
 // Saf hesaplar: ekran ve veritabanı bilmez.
 const L = {
   GRP: { KL: 'Kaleci', DF: 'Defans', OS: 'Orta saha', FV: 'Forvet' }, // sahadaki dört hat
-  POS: {
-    KL: 'Kaleci',
-    LİB: 'Libero', STP: 'Stoper', SĞB: 'Sağ bek', SLB: 'Sol bek', SĞKB: 'Sağ kanat bek', SLKB: 'Sol kanat bek', DF: 'Defans',
-    MDO: 'Ön libero', MO: 'Merkez orta saha', MOO: 'Ofansif orta saha', SĞO: 'Sağ orta saha', SLO: 'Sol orta saha', OS: 'Orta saha',
-    SĞK: 'Sağ açık', SLK: 'Sol açık', SF: 'İkinci forvet', SNT: 'Santrfor', FV: 'Forvet',
-  },
-  IN: { DF: ['LİB', 'STP', 'SĞB', 'SLB', 'SĞKB', 'SLKB', 'DF'], OS: ['MDO', 'MO', 'MOO', 'SĞO', 'SLO', 'OS'], FV: ['SĞK', 'SLK', 'SF', 'SNT', 'FV'], KL: ['KL'] },
+  POS: { KL: 'Kaleci', DF: 'Defans', OS: 'Orta saha', SĞK: 'Sağ kanat', SLK: 'Sol kanat', FV: 'Forvet' },
+  IN: { KL: ['KL'], DF: ['DF'], OS: ['OS', 'SĞK', 'SLK'], FV: ['FV'] }, // kanatlar orta saha hattının kenarında durur
+  // Kısa süre kullanılan ayrıntılı mevkilerin karşılığı
+  OLD: { LİB: 'DF', STP: 'DF', SĞB: 'DF', SLB: 'DF', SĞKB: 'DF', SLKB: 'DF', MDO: 'OS', MO: 'OS', MOO: 'OS', SĞO: 'SĞK', SLO: 'SLK', SF: 'FV', SNT: 'FV' },
+  std: p => ({ ...p, pos: L.POS[p.pos] ? p.pos : L.OLD[p.pos] || 'OS', ...(Array.isArray(p.alt) ? { alt: [...new Set(p.alt.map(k => L.OLD[k] || k))] } : {}) }),
   grp: k => Object.keys(L.IN).find(g => L.IN[g].includes(k)) || 'OS',
   lane: k => (k.startsWith('SĞ') ? 1 : k.startsWith('SL') ? -1 : 0), // sağ, sol, orta
   alts: p => (Array.isArray(p.alt) ? p.alt : []).filter((k, i, l) => L.POS[k] && k !== p.pos && l.indexOf(k) === i),
   plays: (p, g) => [p.pos, ...L.alts(p)].some(k => L.grp(k) === g),
   every: p => Object.keys(L.POS).every(k => k === 'KL' || k === p.pos || L.alts(p).includes(k)),
   altText: p => { const a = L.alts(p); return L.every(p) ? 'Her yerde oynar' + (a.includes('KL') ? ', kaleye de geçer' : '') : a.map(k => L.POS[k]).join(', '); },
-  // Yazılan kısaltmayı tanır: “sgb”, “SĞB”, “lib”
-  code: t => { const n = v => v.toLocaleUpperCase('tr').replace(/Ğ/g, 'G').replace(/İ/g, 'I'); return Object.keys(L.POS).find(k => n(k) === n(t)); },
+  // Yazılan kısaltmayı tanır: “sgk”, “SĞK”, “fv”
+  code: t => { const n = v => v.toLocaleUpperCase('tr').replace(/Ğ/g, 'G').replace(/İ/g, 'I'); const k = [...Object.keys(L.POS), ...Object.keys(L.OLD)].find(k => n(k) === n(t)); return L.OLD[k] || k; },
   ROW: { KL: 94, DF: 81, OS: 68, FV: 56 }, // A takımının (alt yarı) dizilişi; B aynadaki hali
   // Altı özellik; kalecinin özellikleri farklıdır
   ATT: { KL: ['Atlayış', 'Elle kontrol', 'Degaj', 'Refleks', 'Hız', 'Yer tutma'], _: ['Hız', 'Şut', 'Pas', 'Çalım', 'Defans', 'Fizik'] },
