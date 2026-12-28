@@ -35,6 +35,7 @@ let curId = null;
 const cur = () => opens().find(m => m.id === curId) || opens()[0];
 // Tarihi gelmemiş maç varken sıradaki maç açılmaz, maç başlamadan sonuç girilmez
 const ahead = () => D.matches.filter(m => new Date(m.date) > Date.now()).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+const twins = m => D.matches.filter(o => o.id !== m.id && o.date.slice(0, 10) === m.date.slice(0, 10)); // aynı güne iki kez açılmış maç
 const newBtn = c => (ahead() ? `<p><b>Sıradaki maçı ${esc(dt(ahead().date))} maçından sonra açabilirsin.</b></p>` : `<div class="row"><button class="btn hot ${c}" data-act="match">Maç oluştur</button></div>`);
 const dt = d => `${day(d)}, ${hour(d)}`; // her sekmede aynı tarih ve saat yazımı
 const M = id => D.matches.find(m => m.id === id);
@@ -84,11 +85,11 @@ const V = {
       <div class="club">${crest()}<b>${esc(groupName())}</b></div>${all.length > 1 ? `<div class="row">${all.map(x => `<button class="btn" data-act="pick" data-id="${esc(x.id)}" aria-pressed="${x === m}">${fmt(x.date, { day: 'numeric', month: 'short' })}</button>`).join('')}</div>` : ''}
       <h1>${esc(F.before(m, fmt(m.date, { weekday: 'long' })))}</h1><div><p class="date">${esc(day(m.date))}, ${hour(m.date)}</p><p class="when">${esc(m.place || 'Saha belli değil')}, ${vs(...L.sizes(m))}. <span id="left" data-d="${esc(m.date)}">${left(m.date)}</span></p>${m.note ? `<p>${esc(m.note)}</p>` : ''}</div>
       ${today(m.date) && !past ? `<div class="warn row between"><b>Bugün maç var. ${m.reminded === iso(new Date()).slice(0, 10) ? 'Hatırlatma bugün hazırlandı.' : 'Gruba hatırlatmayı at.'}</b><button class="btn hot" data-act="share" data-k="remind">WhatsApp hatırlatması</button></div>` : ''}
-      ${past ? `<div class="warn row between"><b>Maç bitti mi? Skoru ve özeti gir, oylama açılsın.</b><button class="btn hot" data-act="result" data-id="${esc(m.id)}">Sonucu gir</button></div>` : ''}
-      <div><p style="margin-bottom:8px;font-weight:600">${esc(st)}</p><div class="row">${me() ? B('yes', 'Geliyorum') + B('maybe', 'Belki') + B('no', 'Gelemem') : '<button class="btn hot big" data-act="who">Ben kimim?</button>'}</div></div>
+      ${past && twins(m).some(o => o.status === 'done') ? `<div class="warn row between"><b>${esc(day(m.date))} maçının sonucu zaten girilmiş. Bu, aynı güne fazladan açılmış bir maç.</b>${cap() ? `<button class="btn hot" data-act="ask" data-k="delmatch" data-id="${esc(m.id)}">Fazla maçı sil</button>` : ''}</div>` : past ? `<div class="warn row between"><b>Maç bitti mi? Skoru ve özeti gir, oylama açılsın.</b><button class="btn hot" data-act="result" data-id="${esc(m.id)}">Sonucu gir</button></div>` : ''}
+      ${past ? '' : `<div><p style="margin-bottom:8px;font-weight:600">${esc(st)}</p><div class="row">${me() ? B('yes', 'Geliyorum') + B('maybe', 'Belki') + B('no', 'Gelemem') : '<button class="btn hot big" data-act="who">Ben kimim?</button>'}</div></div>`}
     </div>${versus(m, a)}</div></div>
-    <div class="wrap"><section><div class="row between"><h2>Gelenler ${a.main.length}/${a.cap}</h2><div class="row">${short7(m, a)}<button class="btn" data-act="share" data-k="remind">WhatsApp’tan hatırlat</button><button class="btn" data-act="match" data-id="${esc(m.id)}">Maçı düzenle</button></div></div>
-      ${a.main.length ? `<div class="grid">${a.main.map(p => card(p, 'status')).join('')}</div>` : '<p class="soft" style="margin-top:12px">Henüz gelen yok. Linki gruba at, ilk sen işaretle.</p>'}</section>${tkmBox(m)}
+    <div class="wrap"><section><div class="row between"><h2>Gelenler ${a.main.length}/${a.cap}</h2><div class="row">${past ? '' : `${short7(m, a)}<button class="btn" data-act="share" data-k="remind">WhatsApp’tan hatırlat</button>`}<button class="btn" data-act="match" data-id="${esc(m.id)}">Maçı düzenle</button></div></div>
+      ${a.main.length ? `<div class="grid">${a.main.map(p => card(p, 'status')).join('')}</div>` : '<p class="soft" style="margin-top:12px">Henüz gelen yok. Linki gruba at, ilk sen işaretle.</p>'}</section>${past && !rps(m).win ? '' : tkmBox(m)}
     <div class="cols">${[['Yedekler', a.reserve], ['Ses vermeyenler', a.none], ['Belki', a.maybe], ['Gelemeyenler', a.no]].filter(x => x[1].length).map(([t, l]) => `<div><h3>${t} (${l.length})</h3><div class="names">${l.map(p => `<button class="tag" data-act="status" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div></div>`).join('')}</div>
     ${a.no.length ? `<div class="excuse"><h3>Bahane makinesi</h3>${a.no.map(p => `<p><b>${esc(p.name)}:</b> “${esc(F.excuse(m, p.id))}.”</p>`).join('')}<small>Makine uydurur, kimse böyle bir şey demedi.</small></div>` : ''}<p class="soft" style="padding-top:18px">${cap() ? 'Kaptansın: uygulamaya girmeyen biri için cevap girmek istersen adına dokun.' : 'Herkes kendi cevabını verir. Uygulamaya girmeyenler için kaptan cevap girebilir.'}</p></div>` + lastBox(last);
   },
@@ -108,7 +109,7 @@ const V = {
       <div class="pitch ${land ? 'land' : ''}" id="pitch" ${tint(m)}>${land
         ? '<svg viewBox="0 0 185 100" preserveAspectRatio="none"><rect x="2" y="2" width="181" height="96"/><path d="M92.5 2V98M2 26H24V74H2M183 26H161V74H183"/><circle cx="92.5" cy="50" r="15"/></svg>'
         : '<svg viewBox="0 0 53 100" preserveAspectRatio="none"><rect x="1" y="1" width="51" height="98"/><path d="M1 50H52M13 1V13H40V1M13 99V87H40V99"/><circle cx="26.5" cy="50" r="8"/></svg>'}
-        ${on.length ? on.map(chip).join('') : `<div class="hint"><h3>Çimler sizi bekliyor</h3><p>Gelen ${a.main.length} kişiden dengeli iki takım kurayım mı?</p><button class="btn hot" data-act="auto">Otomatik kur</button></div>`}</div>
+        ${on.length ? on.map(chip).join('') : `<div class="hint"><h3>Çimler sizi bekliyor</h3><p>${a.main.length < 2 ? 'Yeterli gelen yok. Şimdi kurarsan cevap vermeyenler de katılır.' : `Gelen ${a.main.length} kişiden dengeli iki takım kurayım mı?`}</p><button class="btn hot" data-act="auto">Otomatik kur</button></div>`}</div>
       ${sel && P(sel) ? selbar(m, ids) : ''}
       ${inn.length ? `<section><h3>Gelen ama sahada olmayanlar</h3><div class="grid bench">${inn.map(bench).join('')}</div></section>` : ''}
       ${rest.length ? `<section><h3>Belki diyenler ve cevap vermeyenler</h3><div class="grid bench dim">${rest.map(bench).join('')}</div></section>` : ''}</div>`;
@@ -314,11 +315,12 @@ function lastBox(m) { return m ? `<div class="wrap"><section><h2>Son maç</h2>${
 function scorers(m, k) { return Object.entries(m[k] || {}).filter(x => x[1] > 0 && P(x[0])).sort((a, b) => b[1] - a[1]).map(([p, n]) => nm(p) + (n > 1 ? ` (${n})` : '')).join(', '); }
 function resBox(m, full) {
   const head = `<div class="mast"><p>${esc(dt(m.date))}${m.place ? ', ' + esc(m.place) : ''}</p><h3 class="mansh">${esc(F.after(m))}</h3><p class="sc" ${tint(m)}><span><i class="sw"></i>${esc(m.na)}</span><b>${+m.sa}–${+m.sb}</b><span><i class="sw w"></i>${esc(m.nb)}</span></p></div>`;
-  if (!full) return `<article class="res">${head}<div><button class="btn" data-act="openres" data-id="${esc(m.id)}">Ayrıntıları aç</button></div></article>`;
+  const c = k => D[k].filter(x => x.match === m.id).length, dup = twins(m).some(o => o.status === 'done') ? `<div class="warn row between"><b>Bu gün için iki sonuç var. Bunda ${c('votes')} oy, ${c('photos')} fotoğraf, ${c('talks')} röportaj duruyor. ${cap() ? 'Fazla olanı sil.' : 'Fazla olanı kaptan silebilir.'}</b>${cap() ? `<button class="btn" data-act="ask" data-k="delmatch" data-id="${esc(m.id)}">Bu sonucu sil</button>` : ''}</div>` : '';
+  if (!full) return `<article class="res">${head}${dup}<div><button class="btn" data-act="openres" data-id="${esc(m.id)}">Ayrıntıları aç</button></div></article>`;
   const V1 = L.tally(m, D.votes, 'mvp').filter(x => P(x[0])), V2 = L.tally(m, D.votes, 'flop').filter(x => P(x[0])), n = D.votes.filter(v => v.match === m.id).length, mine = me() && D.votes.some(v => v.match === m.id && v.voter === me().id);
   const bars = (t, g) => t.slice(0, 5).map(([p, c]) => `<div class="bar ${g}"><span>${esc(nm(p))}</span><span><u style="width:${c / t[0][1] * 100}%"></u></span><b>${c}</b></div>`).join('');
   const g = scorers(m, 'goals'), as = scorers(m, 'assists'), W = V1.length ? L.winners(V1) : [];
-  return `<article class="res">${head}${gallery(m)}${m.summary ? `<p class="txt">${esc(m.summary)}</p>` : ''}${g ? `<p><b>Goller:</b> ${esc(g)}</p>` : ''}${as ? `<p><b>Asistler:</b> ${esc(as)}</p>` : ''}
+  return `<article class="res">${head}${dup}${gallery(m)}${m.summary ? `<p class="txt">${esc(m.summary)}</p>` : ''}${g ? `<p><b>Goller:</b> ${esc(g)}</p>` : ''}${as ? `<p><b>Asistler:</b> ${esc(as)}</p>` : ''}
     <div class="cols">${V1.length ? `<div class="award"><div class="who">${pic(P(W[0]))}</div><div><h3>Haftanın oyuncusu: ${esc(W.map(nm).join(', '))}</h3>${bars(V1, '')}</div></div>` : '<p class="soft">Haftanın oyuncusu için henüz oy yok.</p>'}${V2.length ? `<div class="award flop"><div class="who">${pic(P(L.winners(V2)[0]))}<em>Kazma</em></div><div><h3>Haftanın kazması: ${esc(L.winners(V2).map(nm).join(', '))}</h3>${bars(V2, 'g')}</div></div>` : ''}</div>
     <div class="row"><button class="btn hot" data-act="vote" data-id="${esc(m.id)}">${mine ? 'Oyunu değiştir' : 'Oy ver'}</button><button class="btn" data-act="album" data-id="${esc(m.id)}">Maç postu yap</button><button class="btn" data-act="share" data-k="result" data-id="${esc(m.id)}">WhatsApp’a gönder</button><button class="btn" data-act="result" data-id="${esc(m.id)}">Düzenle</button><span class="soft">${n} kişi oy verdi</span></div>${talkBox(m)}</article>`;
 }
@@ -520,6 +522,7 @@ const W = {
     return [`${N[s]} seçiyor`, `<p>${esc(N[s === 'a' ? 'b' : 'a'])} ekrana bakmasın.</p><div class="${s}" ${tint(m)}>${hands('tkhand')}</div><div>${quit}</div>`, null];
   },
   match: id => {
+    const nid = id || uid(); // kimlik form açılırken belli olur, tekrar denemek ikinci maç oluşturmaz
     const m = M(id), last = m || opens().at(-1) || dones()[0], d = m ? new Date(m.date) : last ? new Date(last.date) : new Date();
     if (!m) { if (last) do d.setDate(d.getDate() + 7); while (d < Date.now()); else { d.setDate(d.getDate() + 1); d.setHours(21, 0); } }
     const s = iso(d);
@@ -527,7 +530,9 @@ const W = {
       fld('m-place', 'Saha', inp('m-place', last?.place, 'maxlength="60" placeholder="Saha adı veya semt"')) +
 teamF(last, m ? L.sizes(m) : last ? L.sizes(last).map((_, i, s) => Math.max(...s)) : [7, 7]) + `<p class="soft">Sayılar farklı olabilir, örneğin 7’ye 6. İki takım dolunca sonradan gelenler yedeğe düşer.</p>` +
       fld('m-note', 'Not', inp('m-note', m?.note, 'maxlength="140" placeholder="İsteğe bağlı"')) + foot('Kaydet', m ? `<button type="button" class="btn" data-act="result" data-id="${esc(id)}">Sonucu gir</button><button type="button" class="btn bad" data-act="ask" data-k="delmatch" data-id="${esc(id)}">Maçı sil</button>` : ''),
-      async () => { if (!sidesOk()) return false; const x = { ...sides(), date: val('m-day') + 'T' + val('m-hour'), place: val('m-place'), size: +val('m-sizea'), sizeB: +val('m-sizeb'), note: val('m-note') }; const nid = id || uid(); if (!m) { x.status = 'open'; x.line = {}; } if (m && new Date(m.date) <= Date.now() && new Date(x.date) > Date.now() && !$('#m-late')?.checked) { toast(`${day(m.date)} maçının sonucu girilmemiş. Oynandıysa önce sonucunu gir, kayıtlarda kalsın. Oynanmadıysa “ertelendi” kutusunu işaretle.`); return false; }
+      async () => { if (!sidesOk()) return false; const x = { ...sides(), date: val('m-day') + 'T' + val('m-hour'), place: val('m-place'), size: +val('m-sizea'), sizeB: +val('m-sizeb'), note: val('m-note') }; if (!m) { x.status = 'open'; x.line = {}; }
+        const tw = (!m || x.date.slice(0, 10) !== m.date.slice(0, 10)) && twins({ id: nid, date: x.date })[0]; if (tw) { toast(`${day(x.date)} için zaten bir maç var${tw.status === 'done' ? `, sonucu ${+tw.sa}–${+tw.sb}` : ''}. Başka bir gün seç.`); return false; }
+        if (m && new Date(m.date) <= Date.now() && new Date(x.date) > Date.now() && !$('#m-late')?.checked) { toast(`${day(m.date)} maçının sonucu girilmemiş. Oynandıysa önce sonucunu gir, kayıtlarda kalsın. Oynanmadıysa “ertelendi” kutusunu işaretle.`); return false; }
         const clr = m && $('#m-clr') && !$('#m-clr').hidden && $('#m-new').checked;
         if (clr) { x.line = Object.fromEntries(Object.keys(m.line || {}).map(k => [k, null])); x.reminded = null; }
         const ok = await save(m ? 'update' : 'set', 'matches/' + nid, x); if (!ok) return false; curId = nid;
@@ -539,13 +544,18 @@ teamF(last, m ? L.sizes(m) : last ? L.sizes(last).map((_, i, s) => Math.max(...s
     const m = M(id), l = L.line(m), ps = played(m), side = s => l.filter(o => P(o.id) && L.team(o) === s).map(o => o.id), n0 = (k, p) => +(m[k]?.[p] || 0);
     const rows = ids => ids.map(p => `<div class="pl"><span>${esc(nm(p))}</span><input type="number" min="0" max="30" inputmode="numeric" id="go-${esc(p)}" aria-label="${esc(nm(p))} gol" value="${n0('goals', p) || ''}" placeholder="0"><input type="number" min="0" max="30" inputmode="numeric" id="as-${esc(p)}" aria-label="${esc(nm(p))} asist" value="${n0('assists', p) || ''}" placeholder="0"></div>`).join('');
     const h = t => `<div class="pl soft"><b>${esc(t)}</b><span>Gol</span><span>Asist</span></div>`;
-    return ['Maç sonu', `<div class="two">${fld('sa', esc(m.na), inp('sa', m.sa ?? '', 'type="number" min="0" max="99" inputmode="numeric" required'))}${fld('sb', esc(m.nb), inp('sb', m.sb ?? '', 'type="number" min="0" max="99" inputmode="numeric" required'))}</div>` +
+    const was = m.status; return [`Maç sonu, ${fmt(m.date, { day: 'numeric', month: 'long' })}`, `<div class="two">${fld('sa', esc(m.na), inp('sa', m.sa ?? '', 'type="number" min="0" max="99" inputmode="numeric" required'))}${fld('sb', esc(m.nb), inp('sb', m.sb ?? '', 'type="number" min="0" max="99" inputmode="numeric" required'))}</div>` +
       fld('sum', 'Maç özeti', `<textarea id="sum" maxlength="3000" placeholder="Maçın hikâyesi, unutulmaz anlar, tartışmalı pozisyonlar">${esc(m.summary)}</textarea>`) +
       (l.length ? h(m.na) + rows(side('a')) + h(m.nb) + rows(side('b')) : `<p class="soft">Kadro kurulmadığı için bu maç galibiyet istatistiğine girmez. İstersen önce Kadro bölümünde takımları kur.</p>` + (ps.length ? h('Oyuncu') + rows(ps) : '')) +
       foot('Kaydet', m.status === 'done' && cap() ? `<button type="button" class="btn bad" data-act="ask" data-k="delmatch" data-id="${esc(id)}">Maçı sil</button>` : ''),
       async () => {
-        const g = pre => Object.fromEntries(ps.map(p => [p, +($('#' + CSS.escape(pre + p))?.value || 0)]));
-        const ok = await save('update', 'matches/' + id, { sa: +val('sa'), sb: +val('sb'), summary: val('sum'), goals: g('go-'), assists: g('as-'), status: 'done' });
+        const g = pre => Object.fromEntries(ps.map(p => [p, +($('#' + CSS.escape(pre + p))?.value || 0)])), G1 = g('go-'), A1 = g('as-'), sum = (o, l) => l.reduce((t, p) => t + (o[p] || 0), 0);
+        if (was !== 'done' && M(id)?.status === 'done') { toast(`Sen yazarken başkası bu maçın sonucunu girdi: ${+M(id).sa}–${+M(id).sb}. Değiştirmek için Gazete’de Düzenle’ye dokun.`); return true; }
+        for (const [t, n, ids] of l.length ? [[m.na, +val('sa'), side('a')], [m.nb, +val('sb'), side('b')]] : [['İki takım', +val('sa') + +val('sb'), ps]]) {
+          if (sum(G1, ids) > n) { toast(`${t} ${n} gol attı ama oyunculara ${sum(G1, ids)} gol yazılmış.`); return false; }
+          if (sum(A1, ids) > n) { toast(`${t} ${n} gol attı ama ${sum(A1, ids)} asist yazılmış.`); return false; }
+        }
+        const ok = await save('update', 'matches/' + id, { sa: +val('sa'), sb: +val('sb'), summary: val('sum'), goals: G1, assists: A1, status: 'done' });
         if (ok) { location.hash = 'sonuclar'; toast('Sonuç kaydedildi, oylama açık.'); } return ok;
       }];
   },
@@ -555,7 +565,7 @@ teamF(last, m ? L.sizes(m) : last ? L.sizes(last).map((_, i, s) => Math.max(...s
     return [`Oy ver: ${me().name}`, fld('v-mvp', 'Haftanın oyuncusu', s('v-mvp', v.mvp, 'required')) + fld('v-flop', 'Haftanın kazması', s('v-flop', v.flop), 'İsteğe bağlı, dostça.') +
       `<div><h3>Oyunculara puan ver</h3><p class="soft">1–10 arası, istediğini boş bırak. En az iki kişi puanlayınca oyuncunun gücüne yansır.</p></div>` +
       ps.map(p => `<div class="pl one"><label for="ra-${esc(p)}">${esc(nm(p))}</label><select id="ra-${esc(p)}"><option value="">–</option>${[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => `<option ${v.ratings?.[p] === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`).join('') + foot('Oyumu kaydet'),
-      () => save('set', `votes/${id}~${me().id}`, { match: id, voter: me().id, mvp: val('v-mvp'), flop: val('v-flop'), ratings: Object.fromEntries(ps.map(p => [p, +$('#' + CSS.escape('ra-' + p)).value]).filter(x => x[1])) }).then(ok => (ok && toast('Oyun kaydedildi.'), ok))];
+      () => val('v-flop') && val('v-flop') === val('v-mvp') ? (toast('Aynı kişi hem haftanın oyuncusu hem kazması olamaz.'), false) : save('set', `votes/${id}~${me().id}`, { match: id, voter: me().id, mvp: val('v-mvp'), flop: val('v-flop'), ratings: Object.fromEntries(ps.map(p => [p, +$('#' + CSS.escape('ra-' + p)).value]).filter(x => x[1])) }).then(ok => (ok && toast('Oyun kaydedildi.'), ok))];
   },
   talk: (id, k) => {
     const m = M(id), ps = played(m).filter(x => cap() || x === me().id).sort((a, b) => nm(a).localeCompare(nm(b), 'tr')), [p, n] = k.split('|'), old = D.talks.find(t => t.match === id && t.player === p), all = old?.qa || [], own = all.find(x => x.q === OWN)?.a || '', rest = all.filter(x => x.q !== OWN), qa = +n === 0 && rest.length ? rest : F.interview(talkCtx(m, p), id + p + n), on = !(+n === 0 && old && !rest.length);
