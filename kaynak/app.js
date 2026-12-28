@@ -787,8 +787,9 @@ const A = {
     const m = cur(), a = att(m), few = a.main.length < 2, src = few ? [...a.main, ...a.maybe, ...a.none].slice(0, a.cap) : a.main;
     if (src.length < 2) return toast('Kadro kurmak için en az iki oyuncu gerekli.');
     const on = L.line(m), k = L.key(...['a', 'b'].map(s => on.filter(o => L.team(o) === s))), [x, y] = L.split(src, PW, k, L.forA(m, src.length)); sel = null;
-    setLine(m, whole(m, { ...L.place(x, 'a', PW), ...L.place(y, 'b', PW) }));
-    toast(few ? 'Henüz yeterli gelen yok, cevap vermeyenler de katıldı.' : x.length !== y.length ? `${vs(x.length, y.length)} kuruldu. Eksik takımın ortalaması biraz yüksek tutuldu.` : 'Kadro kuruldu. İtirazı olan kartı sürüklesin.');
+    setLine(m, whole(m, { ...L.place(x, 'a'), ...L.place(y, 'b') }));
+    const nk = [[x, m.na], [y, m.nb]].filter(([t]) => !t.some(p => p.pos === 'KL')).map(t => t[1]);
+    toast(nk.length ? `Kadro mevkilere göre kuruldu. ${nk.length > 1 ? 'İki takımda da' : nk[0] + ' tarafında'} kaleci yok, kaleye geçecek kişiyi sen sürükle.` : few ? 'Henüz yeterli gelen yok, cevap vermeyenler de katıldı.' : x.length !== y.length ? `${vs(x.length, y.length)} kuruldu. Eksik takımın ortalaması biraz yüksek tutuldu.` : 'Kadro kuruldu. İtirazı olan kartı sürüklesin.');
   },
   undo: () => { const m = cur(), i = undo.findLastIndex(u => u.m === m.id); if (i < 0) return; const [u] = undo.splice(i, 1); sel = null; setLine(m, whole(m, u.line), false).then(render); },
   clear: () => { sel = null; setLine(cur(), whole(cur(), {})); },

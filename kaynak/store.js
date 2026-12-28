@@ -75,7 +75,7 @@ function sampleData() {
     const [a, b] = L.split(list.slice(0, 14), pw), id = 'm' + k, goals = {}, assists = {};
     const deal = (t, g) => { const f = t.filter(p => p.pos === 'FV' || p.pos === 'OS'); for (let i = 0; i < g; i++) { const s = f[i % f.length].id, h = f[(i + 1) % f.length].id; goals[s] = (goals[s] || 0) + 1; if (i % 3) assists[h] = (assists[h] || 0) + 1; } };
     deal(a, sa); deal(b, sb);
-    matches[id] = { ...base, date: day(n), status: 'done', line: { ...L.place(a, 'a', pw), ...L.place(b, 'b', pw) }, sa, sb, goals, assists, summary: note };
+    matches[id] = { ...base, date: day(n), status: 'done', line: { ...L.place(a, 'a'), ...L.place(b, 'b') }, sa, sb, goals, assists, summary: note };
     list.slice(0, 9).forEach((v, i) => { const ratings = {}; list.slice(0, 14).forEach((p, j) => { if (p.id !== v.id) ratings[p.id] = Math.max(3, Math.min(10, Math.round(p.power / 11 + ((i * 7 + j * 3 + k) % 4) - 1.5))); });
       votes[id + '~' + v.id] = { match: id, voter: v.id, mvp: ['p10', 'p5', 'p10', 'p0', 'p5'][(i + k) % 5] === v.id ? 'p8' : ['p10', 'p5', 'p10', 'p0', 'p5'][(i + k) % 5], flop: ['p9', 'p3', 'p9', 'p12'][i % 4] === v.id ? 'p7' : ['p9', 'p3', 'p9', 'p12'][i % 4], ratings }; });
   });

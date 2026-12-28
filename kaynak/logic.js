@@ -85,18 +85,15 @@ const L = {
   key: (a, b) => [a, b].map(t => t.map(p => p.id).sort().join()).sort().join('|'),
 
   // Takımı mevkilere göre sahaya yerleştirir
-  place(team, side, pw) {
+  place(team, side) {
     const rows = { KL: [], DF: [], OS: [], FV: [] };
     team.forEach(p => rows[p.pos].push(p));
-    if (!rows.KL.length && team.length > 1) { // kaleci yoksa en düşük güçlü oyuncu geçer
-      const p = [...team].sort((x, y) => pw[x.id] - pw[y.id])[0];
-      rows[p.pos].splice(rows[p.pos].indexOf(p), 1); rows.KL.push(p);
-    }
+    // Kaleci yoksa kale boş kalır, kimse mevkisi dışında kaleye geçirilmez
     while (rows.KL.length > 1) rows.DF.push(rows.KL.pop());
-    const o = ['DF', 'OS', 'FV'];
-    for (let k = 0; k < 12; k++) {
-      const big = o.find(r => rows[r].length > (r === 'FV' ? 3 : 4)); if (!big) break;
-      rows[o.filter(r => r !== big).sort((x, y) => rows[x].length - rows[y].length)[0]].push(rows[big].pop());
+    // Bir hatta en çok 4 kişi sığar; fazlası yalnızca komşu hatta kayar
+    for (let k = 0; k < 40; k++) {
+      const big = ['FV', 'DF', 'OS'].find(r => rows[r].length > 4); if (!big) break;
+      rows[big !== 'OS' ? 'OS' : rows.DF.length <= rows.FV.length ? 'DF' : 'FV'].push(rows[big].pop());
     }
     const out = {};
     Object.entries(rows).forEach(([r, ps]) => ps.forEach((p, i) => {
