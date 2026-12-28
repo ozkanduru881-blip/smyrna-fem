@@ -65,11 +65,12 @@ async function save(kind, path, data) {
 /* kart */
 const pic = p => { const u = p.photo && store?.photoUrl(p.photo); return u ? `<img class="av ph" src="${esc(u)}" alt="" data-pid="${esc(p.id)}" draggable="false">` : F.avatar(p); };
 addEventListener('error', e => { const i = e.target; if (i.matches?.('img.crest')) i.outerHTML = T.crest(D.team?.name || gateT?.team.name); else if (i.matches?.('img.ph')) i.outerHTML = F.avatar(P(i.dataset.pid) || { id: i.dataset.pid }); }, true);
+const posT = k => L.POS[k] + (k !== 'KL' && L.GRP[k] ? ' (genel)' : '');
 const face = (p, pos) => `<span class="face"><span class="pw"><b>${PW[p.id] ?? p.power}</b><i>${esc(pos || p.pos)}</i></span>${pic(p)}<span class="nm">${esc(short(p))}</span></span>`;
 // Konsol kartı
 const tier = n => (n >= 85 ? 'leg' : n >= 75 ? 'gold' : n >= 65 ? 'sil' : 'bro');
 const TIER = { leg: 'Efsane', gold: 'Altın', sil: 'Gümüş', bro: 'Bronz' };
-const big = (p, n, cls = '') => `<div class="big-c ${tier(n)} ${cls}"><div class="slot">${pic(p)}</div><div class="rt"><b>${n}</b><i>${esc(p.pos)}</i>${p.no != null && p.no !== '' ? `<small>${+p.no}</small>` : ''}</div><strong>${esc(p.name || 'İsim yaz')}</strong><dl>${L.attrs(p).map((v, i) => `<div><dt>${(L.ABB[p.pos] || L.ABB._)[i]}</dt><dd>${v}</dd></div>`).join('')}</dl></div>`;
+const big = (p, n, cls = '') => `<div class="big-c ${tier(n)} ${cls}"><div class="slot">${pic(p)}</div><div class="rt"><b>${n}</b><i>${esc(p.pos)}</i>${p.no != null && p.no !== '' ? `<small>${+p.no}</small>` : ''}</div><strong>${esc(p.name || 'İsim yaz')}</strong><dl>${L.attrs(p).map((v, i) => `<div><dt>${(L.ABB[L.grp(p.pos)] || L.ABB._)[i]}</dt><dd>${v}</dd></div>`).join('')}</dl></div>`;
 const card = (p, act, cls = '') => `<button class="pc ${cls}" data-act="${act}" data-id="${esc(p.id)}" aria-label="${esc(p.name)}, ${esc(L.POS[p.pos])}, güç ${PW[p.id]}">${face(p)}</button>`;
 
 /* görünümler */
@@ -100,7 +101,7 @@ const V = {
     const a = att(m), on = L.line(m).filter(o => P(o.id)), ids = new Set(on.map(o => o.id)), land = view.clientWidth >= 760;
     const T = s => { const t = on.filter(o => L.team(o) === s), sum = t.reduce((x, o) => x + PW[o.id], 0); return { n: t.length, avg: t.length ? Math.round(sum / t.length) : 0 }; }, A = T('a'), B = T('b');
     const gone = on.filter(o => a.by[o.id]?.s === 'no'), inn = [...a.main, ...a.reserve].filter(p => !ids.has(p.id)), rest = [...a.maybe, ...a.none].filter(p => !ids.has(p.id));
-    const chip = o => { const p = P(o.id), [l, t] = land ? [100 - o.y, o.x] : [o.x, o.y]; return `<button class="pc chip ${L.team(o)} ${sel === o.id ? 'sel' : ''} ${gone.includes(o) ? 'out' : ''}" data-chip="${esc(o.id)}" aria-pressed="${sel === o.id}" aria-label="${esc(p.name)}, güç ${PW[p.id]}" style="left:${+l}%;top:${+t}%">${face(p)}</button>`; };
+    const chip = o => { const p = P(o.id), [l, t] = land ? [100 - o.y, o.x] : [o.x, o.y]; return `<button class="pc chip ${L.team(o)} ${sel === o.id ? 'sel' : ''} ${gone.includes(o) ? 'out' : ''}" data-chip="${esc(o.id)}" aria-pressed="${sel === o.id}" aria-label="${esc(p.name)}, güç ${PW[p.id]}" style="left:${+l}%;top:${+t}%">${face(p, L.role(p, o))}</button>`; };
     const bench = p => `<button class="pc ${sel === p.id ? 'sel' : ''}" data-chip="${esc(p.id)}" aria-pressed="${sel === p.id}" aria-label="${esc(p.name)}, güç ${PW[p.id]}">${face(p)}</button>`;
     return `<div class="wrap" style="padding-top:24px"><div class="row between"><div><h2>${esc(dt(m.date))} kadrosu</h2><p class="soft">Kartı sürükle, ya da iki karta sırayla dokunup yerlerini değiştir.</p></div>
       <div class="row"><button class="btn hot" data-act="auto">${on.length ? 'Farklı kadro dene' : 'Otomatik kur'}</button><button class="btn" data-act="undo" ${undo.some(u => u.m === m.id) ? '' : 'disabled'}>Geri al</button><button class="btn" data-act="clear" ${on.length ? '' : 'disabled'}>Temizle</button><button class="btn" data-act="share" data-k="line" ${on.length ? '' : 'disabled'}>Kadroyu gönder</button></div></div>
@@ -119,11 +120,11 @@ const V = {
     const all = active(); if (!all.length) return welcome();
     const l = roster(), p = l.find(x => x.id === star) || l[0], n = PW[p.id], df = n - p.power, st = L.stats(D.players, D.matches, D.votes).list.find(x => x.id === p.id), cls = flip ? 'in' : ''; flip = false;
     return `<div class="con screen"><div class="wrap"><div class="row between"><h2>Oyuncu seç</h2><div class="row"><button class="btn hot" data-act="player">Yeni oyuncu</button><button class="btn" data-act="bulk">Toplu ekle</button></div></div>
-      <div class="row filt" role="group" aria-label="Mevkiye göre süz">${[['', 'Hepsi'], ...Object.entries(L.POS)].filter(([k]) => !k || all.some(x => x.pos === k)).map(([k, t]) => `<button class="tag" data-act="filt" data-k="${k}" id="fi-${k}" aria-pressed="${filt === k}">${t}</button>`).join('')}</div>
+      <div class="row filt" role="group" aria-label="Mevkiye göre süz">${[['', 'Hepsi'], ...Object.entries(L.GRP)].filter(([k]) => !k || all.some(x => L.plays(x, k))).map(([k, t]) => `<button class="tag" data-act="filt" data-k="${k}" id="fi-${k}" aria-pressed="${filt === k}">${t}</button>`).join('')}</div>
       <div class="strip" id="strip">${l.map(x => `<button class="pc ${x === p ? 'cur' : ''}" data-act="star" data-id="${esc(x.id)}" aria-pressed="${x === p}" aria-label="${esc(x.name)}, ${L.POS[x.pos]}, güç ${PW[x.id]}">${face(x)}</button>`).join('')}</div>
       <div class="stage"><div class="hold"><button class="arr" data-act="step" data-s="-1" id="st-l" aria-label="Önceki oyuncu">‹</button>${big(p, n, cls)}<button class="arr" data-act="step" data-s="1" id="st-r" aria-label="Sonraki oyuncu">›</button></div>
-      <div class="info"><div><h1>${esc(p.name)}</h1><p class="when">${L.POS[p.pos]}, ${TIER[tier(n)].toLocaleLowerCase('tr')} kart${df ? `. Form ${df > 0 ? '+' + df : '−' + -df}` : ''}</p></div>
-        <div class="ats">${L.attrs(p).map((v, i) => `<div class="at"><span>${(L.ATT[p.pos] || L.ATT._)[i]}</span><span class="tr"><u style="width:${v}%" class="${v >= 80 ? 'hi' : v < 55 ? 'lo' : ''}"></u></span><b>${v}</b></div>`).join('')}</div>
+      <div class="info"><div><h1>${esc(p.name)}</h1><p class="when">${L.POS[p.pos]}, ${TIER[tier(n)].toLocaleLowerCase('tr')} kart${df ? `. Form ${df > 0 ? '+' + df : '−' + -df}` : ''}</p>${L.alts(p).length ? `<p class="alts">Alternatif: ${esc(L.altText(p))}</p>` : ''}</div>
+        <div class="ats">${L.attrs(p).map((v, i) => `<div class="at"><span>${(L.ATT[L.grp(p.pos)] || L.ATT._)[i]}</span><span class="tr"><u style="width:${v}%" class="${v >= 80 ? 'hi' : v < 55 ? 'lo' : ''}"></u></span><b>${v}</b></div>`).join('')}</div>
         <div class="sea">${[['Maç', st.m], ['Gol', st.g], ['Asist', st.as], ['Haftanın oyuncusu', st.mvp]].map(([t, v]) => `<div><b>${v}</b><span>${t}</span></div>`).join('')}</div>
         <div class="row"><button class="btn hot" data-act="player" data-id="${esc(p.id)}">Düzenle</button><span class="soft">Form, maç sonu puanlarından gelir ve gücü en çok 15 puan oynatır.</span></div></div></div></div></div>`;
   },
@@ -162,7 +163,7 @@ const V = {
     <section><h2>Oyuncu tablosu</h2><p class="soft">Sıralamak için başlığa dokun. HO: haftanın oyuncusu.</p><table><thead><tr><th scope="col">Oyuncu</th>${C.map(([k, t, s]) => `<th scope="col" ${k === sortBy ? 'aria-sort="descending"' : ''}><button data-act="sort" data-k="${k}" id="s-${k}" title="${t}" aria-label="${t}">${s || t}</button></th>`).join('')}</tr></thead><tbody>${l.map(s => `<tr><td>${esc(nm(s.id))}</td>${C.map(([k]) => `<td>${k === 'rate' ? (s.r.length ? s.rate.toFixed(1).replace('.', ',') : '–') : s[k]}</td>`).join('')}</tr>`).join('')}</tbody></table></section></div>`;
   },
 };
-const roster = () => active().filter(p => !filt || p.pos === filt).sort((a, b) => PW[b.id] - PW[a.id] || a.name.localeCompare(b.name, 'tr'));
+const roster = () => active().filter(p => !filt || L.plays(p, filt)).sort((a, b) => PW[b.id] - PW[a.id] || a.name.localeCompare(b.name, 'tr'));
 const welcome = () => `<div class="front"><div class="wrap duo"><div class="lead"><h1>Transfer dönemi açıldı</h1><p class="when" style="max-width:34ch">Arkadaşlarını tek tek ekle, fotoğraflarını koy, özelliklerini ayarla. Acelen varsa isimleri toplu yapıştır.</p><div class="row"><button class="btn hot big" data-act="player">Oyuncu ekle</button><button class="btn big" data-act="bulk">Toplu ekle</button>${demo ? '' : '<button class="btn big" data-act="demo">Örnekle gez</button>'}</div></div>${poster([{ id: 'ornek3', look: 1 }, { id: 'ornek8', look: 0 }], ['Sen', 'Rakip'])}</div></div>
   <div class="wrap"><section class="cols"><div><h3>Maçı kur</h3><p>Tarih ve sahayı gir. Herkes geliyorum ya da gelemem desin, fazlası yedeğe düşsün.</p></div><div><h3>Takımları ayır</h3><p>Güçlere göre dengeli iki takım kurulsun, sen kartları sürükleyip değiştir.</p></div><div><h3>Maçı konuş</h3><p>Haftanın oyuncusunu ve kazmasını seçin, maç sonu röportajı verin.</p></div></section></div>`;
 const PEN = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 17l1-4L14 3l3 3L7 16z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
@@ -295,7 +296,7 @@ const versus = m => poster(null, [m.na, m.nb], m);
 const talksOf = m => D.talks.filter(t => t.match === m.id && P(t.player)).sort((a, b) => a.at - b.at);
 function talkCtx(m, p) {
   const pos = m.line?.[p], t = pos && L.team(pos), df = t ? (t === 'a' ? m.sa - m.sb : m.sb - m.sa) : 0, has = f => L.winners(L.tally(m, D.votes, f)).includes(p);
-  return { g: +(m.goals?.[p] || 0), as: +(m.assists?.[p] || 0), pos: P(p).pos, win: t ? Math.sign(df) : m.sa === m.sb ? 0 : NaN, yen: t === 'a' ? m.sb : t === 'b' ? m.sa : Math.max(m.sa, m.sb), mvp: has('mvp'), flop: has('flop') };
+  return { g: +(m.goals?.[p] || 0), as: +(m.assists?.[p] || 0), pos: L.grp(P(p).pos), win: t ? Math.sign(df) : m.sa === m.sb ? 0 : NaN, yen: t === 'a' ? m.sb : t === 'b' ? m.sa : Math.max(m.sa, m.sb), mvp: has('mvp'), flop: has('flop') };
 }
 const photosOf = m => D.photos.filter(p => p.match === m.id && store?.photoUrl(p.asset)).sort((a, b) => a.at - b.at);
 const shot = (id, pid) => `<img class="av ph" src="${esc(store.photoUrl(id))}" alt="" data-pid="${esc(pid)}" draggable="false">`;
@@ -487,9 +488,12 @@ const W = {
       <div id="p-zoomw" hidden>${fld('p-zoom', 'Yakınlaştır', '<input type="range" id="p-zoom" min="1" max="4" step="0.02" value="1">', 'Fotoğrafı kartın üstünde sürükleyerek ortala.')}</div>` : '<p class="soft">Fotoğraf eklemek için Editör yetkisi gerekiyor.</p>'}
       <button type="button" class="btn" data-act="look" id="p-lk" ${p.photo ? 'hidden' : ''}>Karikatürü değiştir</button><input type="hidden" id="p-look" value="${+p.look || 0}"><input type="hidden" id="p-ph" value="${esc(p.photo || '')}"></div>
       <div class="stackf">` + fld('p-name', 'Ad', inp('p-name', p.name, 'maxlength="30" required autocomplete="off"')) +
-      `<div class="two">${fld('p-pos', 'Mevki', `<select id="p-pos">${Object.entries(L.POS).map(([k, v]) => `<option value="${k}" ${k === p.pos ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}${fld('p-no', 'Forma no', inp('p-no', p.no, 'type="number" min="0" max="99" inputmode="numeric"'))}</div>` +
+      `<div class="two">${fld('p-pos', 'Mevki', `<select id="p-pos">${['KL', 'DF', 'OS', 'FV'].map(g => `<optgroup label="${L.GRP[g]}">${L.IN[g].map(k => `<option value="${k}" ${k === p.pos ? 'selected' : ''}>${posT(k)}</option>`).join('')}</optgroup>`).join('')}</select>`)}${fld('p-no', 'Forma no', inp('p-no', p.no, 'type="number" min="0" max="99" inputmode="numeric"'))}</div>` +
+      `<details class="alt" id="p-alt" ${L.alts(p).length ? 'open' : ''}><summary>Alternatif mevkiler: <b id="p-altt">${esc(L.altText(p) || 'yok')}</b></summary><p class="soft">Gerektiğinde oynayabileceği yerlere dokun. Otomatik kadro önce asıl mevkiye, orası doluysa bunlara bakar.</p>
+        <div class="row"><button type="button" class="tag" data-act="altall" id="p-every" aria-pressed="${L.every(p)}">Her yerde oynar</button></div>
+        ${['DF', 'OS', 'FV', 'KL'].map(g => `<div role="group" aria-label="${L.GRP[g]}"><small>${L.GRP[g]}</small><div class="row">${L.IN[g].map(k => `<button type="button" class="tag" data-act="alt" data-k="${k}" ${k === p.pos ? 'hidden' : ''} aria-pressed="${L.alts(p).includes(k)}">${posT(k)}</button>`).join('')}</div></div>`).join('')}</details>` +
       `<div class="at all"><label for="p-power">Genel güç</label><input type="range" id="p-power" min="30" max="99" value="${L.overall(at, p.pos)}"><output id="p-out">${L.overall(at, p.pos)}</output></div>` +
-      at.map((v, i) => `<div class="at"><label for="p-a${i}" id="p-l${i}">${(L.ATT[p.pos] || L.ATT._)[i]}</label><input type="range" id="p-a${i}" min="20" max="99" value="${v}"><output id="p-o${i}">${v}</output></div>`).join('') +
+      at.map((v, i) => `<div class="at"><label for="p-a${i}" id="p-l${i}">${(L.ATT[L.grp(p.pos)] || L.ATT._)[i]}</label><input type="range" id="p-a${i}" min="20" max="99" value="${v}"><output id="p-o${i}">${v}</output></div>`).join('') +
       '<p class="soft">Genel güç, mevkiye göre özelliklerden hesaplanır. Hepsini birden oynatmak için onu kaydır.</p>' +
       `<div class="row"><button class="btn hot">Kaydet</button>${id ? '' : '<button class="btn" data-next="1">Kaydet ve yenisini ekle</button>'}<button type="button" class="btn" data-act="close">Vazgeç</button>${id && cap() && id !== me().id ? `<button type="button" class="btn bad" data-act="ask" data-k="goner" data-id="${esc(id)}">Gruptan çıkar</button>` : ''}</div></div></div>`,
       async () => {
@@ -498,16 +502,16 @@ const W = {
           try { photo = await store.addPhoto(await new Promise((y, n) => crop.cv.toBlob(b => (b ? y(b) : n()), 'image/jpeg', .86))); }
           catch (e) { toast(upErr(e)); return false; }
         }
-        const ok = await save(P(p.id) ? 'update' : 'set', 'players/' + p.id, { name: d.name, pos: d.pos, no: d.no === '' ? null : +d.no, look: d.look, at: d.at, power: L.overall(d.at, d.pos), photo });
+        const ok = await save(P(p.id) ? 'update' : 'set', 'players/' + p.id, { name: d.name, pos: d.pos, alt: d.alt, no: d.no === '' ? null : +d.no, look: d.look, at: d.at, power: L.overall(d.at, d.pos), photo });
         if (ok) { star = p.id; filt = ''; if (old && old !== photo) store.dropPhoto(old); toast(`${d.name} kadroda.`); } else if (crop && photo) store.dropPhoto(photo);
         return ok;
       }];
   },
-  bulk: () => ['Oyuncuları toplu ekle', fld('b-list', 'Her satıra bir isim', '<textarea id="b-list" required rows="9" placeholder="Ahmet&#10;Mehmet, DF, 75&#10;Ali, KL"></textarea>', 'İstersen virgülle mevki (KL, DF, OS, FV) ve 30–99 arası güç ekle. Yazmazsan orta saha ve 70 olur.') + foot('Ekle'), async () => {
+  bulk: () => ['Oyuncuları toplu ekle', fld('b-list', 'Her satıra bir isim', '<textarea id="b-list" required rows="9" placeholder="Ahmet&#10;Mehmet, DF, 75&#10;Ali, KL"></textarea>', 'İstersen virgülle mevki (KL, STP, SĞB, MO, SNT gibi) ve 30–99 arası güç ekle. Yazmazsan orta saha ve 70 olur.') + foot('Ekle'), async () => {
     const have = new Set(active().map(p => p.name.toLocaleLowerCase('tr'))), rows = val('b-list').split('\n').map(s => s.split(/[,;\t]/).map(x => x.trim())).filter(r => r[0]); let n = 0, skip = 0;
     for (const [name, ...r] of rows) {
       const key = name.toLocaleLowerCase('tr'); if (have.has(key)) { skip++; continue; } have.add(key);
-      const pos = r.map(x => x.toUpperCase()).find(x => L.POS[x]) || 'OS', pw = r.map(Number).find(x => x >= 1 && x <= 99) || 70;
+      const pos = r.map(L.code).find(Boolean) || 'OS', pw = r.map(Number).find(x => x >= 1 && x <= 99) || 70;
       if (!await save('set', 'players/' + uid(), { name: name.slice(0, 30), pos, power: Math.round(pw), no: null })) return false; n++;
     }
     toast(`${n} oyuncu eklendi.${skip ? ` ${skip} isim zaten vardı.` : ''}`); return true;
@@ -610,17 +614,19 @@ function msg(k, m) {
   const a = m && att(m), names = l => l.map(p => p.name).join(', '), w = m && `${day(m.date)}, saat ${hour(m.date)}${m.place ? '\nSaha: ' + m.place : ''}`;
   if (k === 'invite') return `⚽ *${groupName()}* halı saha uygulamasına katıl\n${url}\n\nTakım kodu: *${D.team.code}*\nKodu gir, adını seç, kendine bir PIN belirle.`;
   if (k === 'remind') return [`⚽ *${today(m.date) ? 'Bugün maç var!' : 'Maç hatırlatması'}*`, w, '', `Gelenler (${a.main.length}/${a.cap}): ${names(a.main) || 'henüz yok'}`, a.reserve.length && `Yedekler: ${names(a.reserve)}`, a.maybe.length && `Belki: ${names(a.maybe)}`, a.none.length && `Cevap bekleniyor: ${names(a.none)}`, a.main.length < a.cap && `${a.cap - a.main.length} kişi eksik.`, url && `\nCevabını buradan ver: ${url}\nTakım kodu: ${D.team.code}`].filter(x => x || x === '').join('\n');
-  if (k === 'line') { const T = s => L.line(m).filter(o => P(o.id) && L.team(o) === s).sort((x, y) => (s === 'a' ? y.y - x.y : x.y - y.y)).map(o => '• ' + nm(o.id)).join('\n'); return `⚽ *Kadro belli oldu*\n${w}\n\n*${m.na}*\n${T('a')}\n\n*${m.nb}*\n${T('b')}${rps(m).win ? `\n\nİlk vuruş: ${rps(m).win === 'a' ? m.na : m.nb}` : ''}${url ? '\n\n' + url : ''}`; }
+  if (k === 'line') { const T = s => L.line(m).filter(o => P(o.id) && L.team(o) === s).sort((x, y) => (s === 'a' ? y.y - x.y : x.y - y.y)).map(o => `• ${nm(o.id)}, ${L.POS[L.role(P(o.id), o)]}`).join('\n'); return `⚽ *Kadro belli oldu*\n${w}\n\n*${m.na}*\n${T('a')}\n\n*${m.nb}*\n${T('b')}${rps(m).win ? `\n\nİlk vuruş: ${rps(m).win === 'a' ? m.na : m.nb}` : ''}${url ? '\n\n' + url : ''}`; }
   if (k.startsWith('talk:')) { const t = talksOf(m).find(t => t.player === k.slice(5)); return `🎤 *Maç sonu: ${nm(k.slice(5))}*\n${m.na} ${m.sa}–${m.sb} ${m.nb}\n\n${(t?.qa || []).map(x => `*${x.q}*\n${x.a}`).join('\n\n')}${url ? '\n\n' + url : ''}`; }
   const V1 = L.tally(m, D.votes, 'mvp'), g = scorers(m, 'goals');
   return [`🗞️ *${F.after(m).toLocaleUpperCase('tr')}*`, `${m.na} ${m.sa}–${m.sb} ${m.nb}`, dt(m.date), g && `Goller: ${g}`, m.summary && '\n' + m.summary, V1.length && `\nHaftanın oyuncusu: ${L.winners(V1).map(nm).join(', ')}`, url && `\nOy vermek için: ${url}`].filter(Boolean).join('\n');
 }
 /* oyuncu düzenleyici: canlı kart ve fotoğraf kırpma */
-const draft = () => ({ id: $('#p-card').dataset.id, name: val('p-name'), pos: val('p-pos'), no: val('p-no'), look: +val('p-look'), photo: crop ? null : val('p-ph') || null, at: [0, 1, 2, 3, 4, 5].map(i => +val('p-a' + i)) });
+const altBtns = () => [...document.querySelectorAll('#p-alt [data-k]')];
+const draft = () => ({ alt: altBtns().filter(b => b.dataset.k !== val('p-pos') && b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.k), id: $('#p-card').dataset.id, name: val('p-name'), pos: val('p-pos'), no: val('p-no'), look: +val('p-look'), photo: crop ? null : val('p-ph') || null, at: [0, 1, 2, 3, 4, 5].map(i => +val('p-a' + i)) });
 function repaint() {
-  const d = draft(), n = L.overall(d.at, d.pos), lab = L.ATT[d.pos] || L.ATT._;
+  const d = draft(), n = L.overall(d.at, d.pos), lab = L.ATT[L.grp(d.pos)] || L.ATT._;
   $('#p-card').innerHTML = big(d, n); $('#p-power').value = n; $('#p-out').textContent = n;
   d.at.forEach((v, i) => { $('#p-o' + i).textContent = v; $('#p-l' + i).textContent = lab[i]; });
+  altBtns().forEach(b => (b.hidden = b.dataset.k === d.pos)); $('#p-altt').textContent = L.altText(d) || 'yok'; $('#p-every').setAttribute('aria-pressed', L.every(d));
   if (crop) $('#p-card .slot').replaceChildren(crop.cv);
   if (store.addPhoto) { $('#p-zoomw').hidden = !crop; $('#p-del').hidden = !crop && !d.photo; } $('#p-lk').hidden = !!crop || !!d.photo;
 }
@@ -739,6 +745,8 @@ const A = {
   nophoto: () => { crop = null; $('#p-ph').value = ''; repaint(); },
   star: d => { flip = star !== d.id; star = d.id; render(); }, filt: d => { filt = d.k; star = null; render(); },
   step: d => { const l = roster(), i = l.findIndex(p => p.id === star); star = l[(Math.max(i, 0) + +d.s + l.length) % l.length].id; flip = true; render(); },
+  alt: (d, b) => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); repaint(); },
+  altall: () => { const on = !L.every(draft()); altBtns().forEach(b => b.dataset.k !== 'KL' && b.setAttribute('aria-pressed', on)); repaint(); },
   look: () => { $('#p-look').value = +val('p-look') + 1; repaint(); },
   logout: () => { close(); leave(); }, join: () => show('join'), create: async (d, b) => {
     b.disabled = true; legacy = null;
@@ -788,7 +796,7 @@ const A = {
     if (src.length < 2) return toast('Kadro kurmak için en az iki oyuncu gerekli.');
     const on = L.line(m), k = L.key(...['a', 'b'].map(s => on.filter(o => L.team(o) === s))), [x, y] = L.split(src, PW, k, L.forA(m, src.length)); sel = null;
     setLine(m, whole(m, { ...L.place(x, 'a'), ...L.place(y, 'b') }));
-    const nk = [[x, m.na], [y, m.nb]].filter(([t]) => !t.some(p => p.pos === 'KL')).map(t => t[1]);
+    const nk = [[x, m.na], [y, m.nb]].filter(([t]) => !L.roles(t).some(o => o.g === 'KL')).map(t => t[1]);
     toast(nk.length ? `Kadro mevkilere göre kuruldu. ${nk.length > 1 ? 'İki takımda da' : nk[0] + ' tarafında'} kaleci yok, kaleye geçecek kişiyi sen sürükle.` : few ? 'Henüz yeterli gelen yok, cevap vermeyenler de katıldı.' : x.length !== y.length ? `${vs(x.length, y.length)} kuruldu. Eksik takımın ortalaması biraz yüksek tutuldu.` : 'Kadro kuruldu. İtirazı olan kartı sürüklesin.');
   },
   undo: () => { const m = cur(), i = undo.findLastIndex(u => u.m === m.id); if (i < 0) return; const [u] = undo.splice(i, 1); sel = null; setLine(m, whole(m, u.line), false).then(render); },

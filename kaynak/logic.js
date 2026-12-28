@@ -1,13 +1,28 @@
 // Saf hesaplar: ekran ve veritabanı bilmez.
 const L = {
-  POS: { KL: 'Kaleci', DF: 'Defans', OS: 'Orta saha', FV: 'Forvet' },
+  GRP: { KL: 'Kaleci', DF: 'Defans', OS: 'Orta saha', FV: 'Forvet' }, // sahadaki dört hat
+  POS: {
+    KL: 'Kaleci',
+    LİB: 'Libero', STP: 'Stoper', SĞB: 'Sağ bek', SLB: 'Sol bek', SĞKB: 'Sağ kanat bek', SLKB: 'Sol kanat bek', DF: 'Defans',
+    MDO: 'Ön libero', MO: 'Merkez orta saha', MOO: 'Ofansif orta saha', SĞO: 'Sağ orta saha', SLO: 'Sol orta saha', OS: 'Orta saha',
+    SĞK: 'Sağ açık', SLK: 'Sol açık', SF: 'İkinci forvet', SNT: 'Santrfor', FV: 'Forvet',
+  },
+  IN: { DF: ['LİB', 'STP', 'SĞB', 'SLB', 'SĞKB', 'SLKB', 'DF'], OS: ['MDO', 'MO', 'MOO', 'SĞO', 'SLO', 'OS'], FV: ['SĞK', 'SLK', 'SF', 'SNT', 'FV'], KL: ['KL'] },
+  grp: k => Object.keys(L.IN).find(g => L.IN[g].includes(k)) || 'OS',
+  lane: k => (k.startsWith('SĞ') ? 1 : k.startsWith('SL') ? -1 : 0), // sağ, sol, orta
+  alts: p => (Array.isArray(p.alt) ? p.alt : []).filter((k, i, l) => L.POS[k] && k !== p.pos && l.indexOf(k) === i),
+  plays: (p, g) => [p.pos, ...L.alts(p)].some(k => L.grp(k) === g),
+  every: p => Object.keys(L.POS).every(k => k === 'KL' || k === p.pos || L.alts(p).includes(k)),
+  altText: p => { const a = L.alts(p); return L.every(p) ? 'Her yerde oynar' + (a.includes('KL') ? ', kaleye de geçer' : '') : a.map(k => L.POS[k]).join(', '); },
+  // Yazılan kısaltmayı tanır: “sgb”, “SĞB”, “lib”
+  code: t => { const n = v => v.toLocaleUpperCase('tr').replace(/Ğ/g, 'G').replace(/İ/g, 'I'); return Object.keys(L.POS).find(k => n(k) === n(t)); },
   ROW: { KL: 94, DF: 81, OS: 68, FV: 56 }, // A takımının (alt yarı) dizilişi; B aynadaki hali
   // Altı özellik; kalecinin özellikleri farklıdır
   ATT: { KL: ['Atlayış', 'Elle kontrol', 'Degaj', 'Refleks', 'Hız', 'Yer tutma'], _: ['Hız', 'Şut', 'Pas', 'Çalım', 'Defans', 'Fizik'] },
   ABB: { KL: ['ATL', 'ELL', 'DEG', 'REF', 'HIZ', 'YER'], _: ['HIZ', 'ŞUT', 'PAS', 'ÇAL', 'DEF', 'FİZ'] },
   WGT: { KL: [.2, .2, .08, .25, .05, .22], DF: [.12, .03, .12, .08, .42, .23], OS: [.12, .14, .3, .24, .1, .1], FV: [.2, .38, .1, .22, .02, .08] },
   TYP: { KL: [0, 0, -6, 3, -12, 2], DF: [-2, -14, -4, -7, 5, 4], OS: [0, -4, 4, 3, -8, -3], FV: [4, 4, -6, 3, -28, -2] },
-  overall: (at, pos) => Math.round(at.reduce((s, v, i) => s + v * L.WGT[pos][i], 0)),
+  overall: (at, pos) => Math.round(at.reduce((s, v, i) => s + v * L.WGT[L.grp(pos)][i], 0)),
   // Özellikleri, genel güç hedefe ulaşana kadar birlikte kaydırır
   fit(at, pos, target) {
     at = [...at];
@@ -17,7 +32,7 @@ const L = {
   attrs(p) {
     if (Array.isArray(p.at) && p.at.length === 6) return p.at.map(v => Math.max(1, Math.min(99, +v || 50)));
     const c = [...String(p.id)].reduce((a, x) => (a * 31 + x.charCodeAt(0)) % 9973, 7);
-    return L.fit(L.TYP[p.pos].map((o, i) => Math.max(20, Math.min(99, p.power + o + ((c >> i) % 9) - 4))), p.pos, p.power);
+    return L.fit(L.TYP[L.grp(p.pos)].map((o, i) => Math.max(20, Math.min(99, p.power + o + ((c >> i) % 9) - 4))), p.pos, p.power);
   },
   sizes: m => [m.size, m.sizeB || m.size], // takım kişi sayıları farklı olabilir (7’ye 6)
   cap: m => m.size + (m.sizeB || m.size),
@@ -55,12 +70,13 @@ const L = {
   // Rastgele başlangıç + takas araması; yakın kalitedeki çözümlerden birini döndürür
   split(list, pw, avoid, half = Math.ceil(list.length / 2)) {
     const n = list.length, nb = n - half;
+    const keep = list.map(p => L.plays(p, 'KL')); // kaleye geçebilenler iki takıma bölünsün
     const cost = set => {
-      let s = [0, 0], c = { KL: [0, 0], DF: [0, 0], OS: [0, 0], FV: [0, 0] };
-      list.forEach((p, i) => { const t = set[i]; s[t] += pw[p.id]; c[p.pos][t]++; });
+      const kc = [0, 0], ln = {}; let s = [0, 0], c = { KL: [0, 0], DF: [0, 0], OS: [0, 0], FV: [0, 0] };
+      list.forEach((p, i) => { const t = set[i]; s[t] += pw[p.id]; c[L.grp(p.pos)][t]++; if (keep[i]) kc[t]++; const l = L.lane(p.pos); if (l) (ln[L.grp(p.pos) + l] ||= [0, 0])[t]++; });
       // eksik taraf, kişi başı 3 puan daha yüksek ortalamayla dengelenir
       const d = Math.abs(s[0] / half - s[1] / nb + 3 * (half - nb)) * Math.min(half, nb);
-      return d + Object.entries(c).reduce((t, [k, [a, b]]) => t + Math.max(0, Math.abs(a - b) - ((a + b) % 2)) * (k === 'KL' ? 40 : 7), 0);
+      return d + (Math.max(...kc) > 1 && !Math.min(...kc) ? 40 : 0) + Object.values(ln).reduce((t, [a, b]) => t + 4 * Math.max(0, Math.abs(a - b) - ((a + b) % 2)), 0) + Object.entries(c).reduce((t, [k, [a, b]]) => t + Math.max(0, Math.abs(a - b) - ((a + b) % 2)) * (k === 'KL' ? 40 : 7), 0);
     };
     const found = new Map();
     for (let r = 0; r < 80; r++) {
@@ -84,10 +100,35 @@ const L = {
   },
   key: (a, b) => [a, b].map(t => t.map(p => p.id).sort().join()).sort().join('|'),
 
+  // Herkese bir görev seçer: önce asıl mevki; hat boş ya da kalabalıksa alternatifi olan oraya geçer
+  roles(team) {
+    const opt = team.map(p => [p.pos, ...L.alts(p)].map(k => ({ k, g: L.grp(k), l: L.lane(k) }))), at = team.map(() => 0);
+    const cost = () => {
+      const n = { KL: 0, DF: 0, OS: 0, FV: 0 }, same = {}; let c = 0;
+      at.forEach((a, i) => { const o = opt[i][a]; n[o.g]++; same[o.k] = (same[o.k] || 0) + 1; if (a) c += 2 + a / 100; });
+      const out = team.length - n.KL, df = Math.round(out * .36), fv = Math.round(out * .27);
+      if (!n.KL && team.length > 1) c += 25; if (n.KL > 1) c += (n.KL - 1) * 30;
+      for (const [g, w] of [['DF', df], ['OS', out - df - fv], ['FV', fv]]) c += 3 * (n[g] - w) ** 2 + 60 * Math.max(0, n[g] - 4);
+      for (const k in same) if (!L.GRP[k]) c += 4 * Math.max(0, same[k] - (L.lane(k) ? 1 : 2));
+      return c;
+    };
+    const mv = opt.flatMap((o, i) => o.map((_, a) => [i, a])); let best = cost(), go = true;
+    while (go) {
+      go = false;
+      for (const two of [false, true]) {
+        if (go) break;
+        for (const [i, a] of mv) for (const [j, b] of two ? mv : [[i, a]]) {
+          if (two && j <= i) continue; const w = [at[i], at[j]]; at[i] = a; at[j] = b;
+          const c = cost(); if (c < best - 1e-9) { best = c; go = true; } else { at[j] = w[1]; at[i] = w[0]; }
+        }
+      }
+    }
+    return team.map((p, i) => ({ p, ...opt[i][at[i]] }));
+  },
   // Takımı mevkilere göre sahaya yerleştirir
   place(team, side) {
-    const rows = { KL: [], DF: [], OS: [], FV: [] };
-    team.forEach(p => rows[p.pos].push(p));
+    const rows = { KL: [], DF: [], OS: [], FV: [] }, out = {};
+    L.roles(team).forEach(o => rows[o.g].push(o));
     // Kaleci yoksa kale boş kalır, kimse mevkisi dışında kaleye geçirilmez
     while (rows.KL.length > 1) rows.DF.push(rows.KL.pop());
     // Bir hatta en çok 4 kişi sığar; fazlası yalnızca komşu hatta kayar
@@ -95,11 +136,17 @@ const L = {
       const big = ['FV', 'DF', 'OS'].find(r => rows[r].length > 4); if (!big) break;
       rows[big !== 'OS' ? 'OS' : rows.DF.length <= rows.FV.length ? 'DF' : 'FV'].push(rows[big].pop());
     }
-    const out = {};
-    Object.entries(rows).forEach(([r, ps]) => ps.forEach((p, i) => {
-      const y = L.ROW[r]; out[p.id] = { x: Math.round((i + 1) * 100 / (ps.length + 1)), y: side === 'a' ? y : 100 - y };
-    }));
+    Object.entries(rows).forEach(([r, l]) => {
+      l.sort((a, b) => a.l - b.l); const n = l.length, [a, b] = l.map(o => o.l);
+      const xs = n === 1 ? [50 + 28 * a] : n === 2 ? (a === b ? (a ? (a > 0 ? [52, 80] : [20, 48]) : [33, 67]) : a && b ? [22, 78] : a ? [22, 55] : [45, 78]) : l.map((_, i) => Math.round((i + 1) * 100 / (n + 1)));
+      l.forEach((o, i) => (out[o.p.id] = side === 'a' ? { x: xs[i], y: L.ROW[r] } : { x: 100 - xs[i], y: 100 - L.ROW[r] })); // B takımı karşıya bakar, sağı solu ters
+    });
     return out;
+  },
+  // Oyuncunun sahada durduğu yere göre o anki mevkisi; orada oynamıyorsa asıl mevkisi
+  role(p, o) {
+    const a = L.team(o) === 'a', y = a ? o.y : 100 - o.y, x = a ? o.x : 100 - o.x, g = y >= 88 ? 'KL' : y >= 75 ? 'DF' : y >= 62 ? 'OS' : 'FV', l = x > 62 ? 1 : x < 38 ? -1 : 0;
+    const c = [p.pos, ...L.alts(p)].filter(k => L.grp(k) === g); return c.find(k => L.lane(k) === l) || c[0] || p.pos;
   },
   // Bir takımda, oyuncunun mevkisine yakın boş nokta
   free(m, p, side) {
@@ -107,7 +154,7 @@ const L = {
     Object.entries(L.ROW).forEach(([r, y]) => [50, 25, 75, 12, 88].forEach(x => {
       if (r === 'KL' && x !== 50) return;
       const Y = side === 'a' ? y : 100 - y, near = Math.min(99, ...on.map(o => Math.hypot(o.x - x, (o.y - Y) * 1.8)));
-      const s = Math.min(near, 22) * 3 - (r === p.pos ? 0 : 12) - (r === 'KL' && p.pos !== 'KL' ? 20 : 0);
+      const s = Math.min(near, 22) * 3 - (r === L.grp(p.pos) ? 0 : L.plays(p, r) ? 4 : 12) - (r === 'KL' && !L.plays(p, 'KL') ? 20 : 0) - (r === L.grp(p.pos) && L.lane(p.pos) * (side === 'a' ? 1 : -1) !== Math.sign(x - 50) ? 2 : 0);
       if (s > bs) { bs = s; best = { x, y: Y }; }
     }));
     return best;
