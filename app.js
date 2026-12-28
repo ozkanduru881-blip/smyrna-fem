@@ -35,6 +35,8 @@ let curId = null;
 const cur = () => opens().find(m => m.id === curId) || opens()[0];
 // Tarihi gelmemiş maç varken sıradaki maç açılmaz, maç başlamadan sonuç girilmez
 const ahead = () => D.matches.filter(m => new Date(m.date) > Date.now()).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+const newBtn = c => (ahead() ? `<p><b>Sıradaki maçı ${esc(dt(ahead().date))} maçından sonra açabilirsin.</b></p>` : `<div class="row"><button class="btn hot ${c}" data-act="match">Maç oluştur</button></div>`);
+const dt = d => `${day(d)}, ${hour(d)}`; // her sekmede aynı tarih ve saat yazımı
 const M = id => D.matches.find(m => m.id === id);
 const fmt = (d, o) => new Intl.DateTimeFormat('tr-TR', o).format(new Date(d));
 const day = d => fmt(d, { weekday: 'long', day: 'numeric', month: 'long' }), hour = d => fmt(d, { hour: '2-digit', minute: '2-digit' });
@@ -74,7 +76,7 @@ const V = {
   mac() {
     const m = cur(), last = dones()[0];
     if (!active().length) return welcome();
-    if (!m) return `<div class="front"><div class="wrap"><h1>Saha boş, ayaklar kaşınıyor</h1><p class="when">Tarihi ve sahayı gir, bakalım kim sözünde duracak.</p>${ahead() ? `<p><b>Sıradaki maçı ${esc(day(ahead().date))}, ${hour(ahead().date)} maçından sonra açabilirsin.</b></p>` : '<div class="row"><button class="btn hot big" data-act="match">Maç oluştur</button></div>'}</div></div>` + lastBox(last);
+    if (!m) return `<div class="front"><div class="wrap"><h1>Saha boş, ayaklar kaşınıyor</h1><p class="when">Tarihi ve sahayı gir, bakalım kim sözünde duracak.</p>${newBtn('big')}</div></div>` + lastBox(last);
     const a = att(m), mine = me() && a.by[me().id]?.s, all = opens(), past = new Date(m.date) < Date.now();
     const st = !me() ? 'Cevap vermek için önce kim olduğunu seç.' : mine === 'yes' ? (a.reserve.includes(me()) ? `Yedeksin, sıran ${a.reserve.indexOf(me()) + 1}.` : 'Kadrodasın, krampona sarıl.') : mine === 'no' ? `Bu maçta yoksun. Bahane makinesi diyor ki: “${F.excuse(m, me().id)}.”` : mine === 'maybe' ? 'Belki dedin. Belki ile kadro kurulmuyor.' : `${me().name}, geliyor musun?`;
     const B = (s, t) => `<button class="btn big" data-act="rsvp" data-s="${s}" id="r-${s}" aria-pressed="${mine === s}">${t}</button>`;
@@ -93,13 +95,13 @@ const V = {
 
   kadro() {
     const m = cur(); if (!active().length) return welcome();
-    if (!m) return `<div class="wrap wait stackf" style="justify-items:center"><h2>Kadro kurmak için önce bir maç oluştur</h2><button class="btn hot" data-act="match">Maç oluştur</button></div>`;
+    if (!m) return `<div class="wrap wait stackf" style="justify-items:center"><h2>Kadro kurmak için önce bir maç oluştur</h2>${newBtn('')}</div>`;
     const a = att(m), on = L.line(m).filter(o => P(o.id)), ids = new Set(on.map(o => o.id)), land = view.clientWidth >= 760;
     const T = s => { const t = on.filter(o => L.team(o) === s), sum = t.reduce((x, o) => x + PW[o.id], 0); return { n: t.length, avg: t.length ? Math.round(sum / t.length) : 0 }; }, A = T('a'), B = T('b');
     const gone = on.filter(o => a.by[o.id]?.s === 'no'), inn = [...a.main, ...a.reserve].filter(p => !ids.has(p.id)), rest = [...a.maybe, ...a.none].filter(p => !ids.has(p.id));
     const chip = o => { const p = P(o.id), [l, t] = land ? [100 - o.y, o.x] : [o.x, o.y]; return `<button class="pc chip ${L.team(o)} ${sel === o.id ? 'sel' : ''} ${gone.includes(o) ? 'out' : ''}" data-chip="${esc(o.id)}" aria-pressed="${sel === o.id}" aria-label="${esc(p.name)}, güç ${PW[p.id]}" style="left:${+l}%;top:${+t}%">${face(p)}</button>`; };
     const bench = p => `<button class="pc ${sel === p.id ? 'sel' : ''}" data-chip="${esc(p.id)}" aria-pressed="${sel === p.id}" aria-label="${esc(p.name)}, güç ${PW[p.id]}">${face(p)}</button>`;
-    return `<div class="wrap" style="padding-top:24px"><div class="row between"><div><h2>${esc(day(m.date))} kadrosu</h2><p class="soft">Kartı sürükle, ya da iki karta sırayla dokunup yerlerini değiştir.</p></div>
+    return `<div class="wrap" style="padding-top:24px"><div class="row between"><div><h2>${esc(dt(m.date))} kadrosu</h2><p class="soft">Kartı sürükle, ya da iki karta sırayla dokunup yerlerini değiştir.</p></div>
       <div class="row"><button class="btn hot" data-act="auto">${on.length ? 'Farklı kadro dene' : 'Otomatik kur'}</button><button class="btn" data-act="undo" ${undo.some(u => u.m === m.id) ? '' : 'disabled'}>Geri al</button><button class="btn" data-act="clear" ${on.length ? '' : 'disabled'}>Temizle</button><button class="btn" data-act="share" data-k="line" ${on.length ? '' : 'disabled'}>Kadroyu gönder</button></div></div>
       ${gone.map((o, i) => `<p class="row" style="margin-top:12px;color:var(--bad)"><b>${esc(nm(o.id))} gelemiyor ama kadroda.</b>${inn[i] ? `<button class="btn" data-act="swapin" data-id="${esc(o.id)}" data-in="${esc(inn[i].id)}">Yerine ${esc(inn[i].name)} girsin</button>` : ''}</p>`).join('')}
       <div class="score2" ${tint(m)}><div><span class="sw"></span>${esc(m.na)}<strong>${A.avg || '–'}</strong></div><em>${on.length ? (A.n !== B.n ? `${A.n} kişiye ${B.n} kişi` : F.mood(Math.abs(A.avg - B.avg))) : 'Ortalama güç'}</em><div><span class="sw w"></span>${esc(m.nb)}<strong>${B.avg || '–'}</strong></div></div>
@@ -127,10 +129,11 @@ const V = {
 
   post() {
     const ms = [...opens(), ...dones()]; if (!ms.length) return `<div class="wrap wait stackf" style="justify-items:center"><h2>Post için önce bir maç oluştur</h2><button class="btn hot" data-act="match">Maç oluştur</button></div>`;
-    if (!M(PO.m)) PO.m = (cur() || ms[0]).id; const m = M(PO.m), ph = D.photos.filter(p => store.photoUrl(p.asset)).sort((a, b) => (b.match === m.id) - (a.match === m.id) || b.at - a.at).slice(0, 12);
+    const want = M(PO.done)?.status === 'done' ? PO.done : (cur() || ms[0]).id; if (PO.m !== want) Object.assign(PO, { m: want, head: null, sub: null, photo: '', file: null });
+    const m = M(PO.m), ph = D.photos.filter(p => store.photoUrl(p.asset)).sort((a, b) => (b.match === m.id) - (a.match === m.id) || b.at - a.at).slice(0, 12);
     const seg = (k, l, on) => l.map(([v, t]) => `<button type="button" class="tag" data-act="poset" data-k="${k}" data-v="${v}" id="po-${k}-${v}" aria-pressed="${String(on) === v}">${t}</button>`).join('');
     return `<div class="wrap" style="padding-top:24px"><h2>${heads(m)} postu</h2><div class="postlab"><div class="stackf">
-      ${fld('po-m', 'Maç', `<select id="po-m">${ms.map(x => `<option value="${esc(x.id)}" ${x === m ? 'selected' : ''}>${esc(fmt(x.date, { day: 'numeric', month: 'long' }))}${x.status === 'done' ? `, sonuç ${+x.sa}–${+x.sb}` : ''}</option>`).join('')}</select>`)}
+      ${fld('po-m', 'Maç', `<select id="po-m">${ms.map(x => `<option value="${esc(x.id)}" ${x === m ? 'selected' : ''}>${esc(dt(x.date))}${x.status === 'done' ? `, sonuç ${+x.sa}–${+x.sb}` : ''}</option>`).join('')}</select>`)}
       <div class="f"><span>Tasarım</span><div class="row">${seg('style', [['logo', 'Logolu'], ['duello', 'Düello'], ['foto', 'Fotoğraflı']], PO.style)}</div></div>
       ${PO.style === 'foto' ? `<div class="f"><span>Fotoğraf</span><div class="bgs">${ph.map(p => `<button type="button" data-act="poset" data-k="photo" data-v="${esc(p.asset)}" aria-pressed="${!PO.file && PO.photo === p.asset}" aria-label="Maç fotoğrafı"><img class="av ph" src="${esc(store.photoUrl(p.asset))}" alt=""></button>`).join('')}</div><div class="logo"><label class="btn" for="po-file">Telefondan seç</label><input type="file" id="po-file" class="hid" accept="image/*"></div></div>` : ''}
       <div class="f"><span>Boyut</span><div class="row">${seg('tall', [['false', 'Gönderi'], ['true', 'Hikâye']], PO.tall)}</div></div>
@@ -142,7 +145,7 @@ const V = {
   sonuclar() {
     const l = dones();
     if (!l.length) return `<div class="wrap wait stackf" style="justify-items:center"><h2>Henüz oynanmış maç yok</h2><p class="soft">İlk maçtan sonra skoru ve özeti girince burada görünür, oylama da açılır.</p>${cur() ? `<button class="btn hot" data-act="result" data-id="${esc(cur().id)}">Sonucu gir</button>` : ''}</div>`;
-    return `<div class="wrap"><section><h2>Maç sonuçları</h2>${l.map((m, i) => resBox(m, i === 0 || open === m.id)).join('')}</section></div>`;
+    return `<div class="wrap"><section><h2>Maç sonuçları (${l.length})</h2><p class="soft">Sonucu girilen her maç burada kalır, yeni maç açmak eskileri silmez.</p>${l.map((m, i) => resBox(m, i === 0 || open === m.id)).join('')}</section></div>`;
   },
 
   istatistik() {
@@ -242,7 +245,7 @@ async function drawAlbum(only) {
   if (only != null && shots[only]) { URL.revokeObjectURL(shots[only].url); shots[only] = null; } markShots();
   try {
     for (const i of list) {
-      const s = a.slides[i], was = s.v = (s.v || 0) + 1, blob = await H.draw({ slide: { ...s }, style: a.style, tall: a.tall, crest: crestSrc(), group: groupName(), when: `${day(a.m.date)}${a.m.place ? ', ' + a.m.place : ''}`, a: sideInfo(a.m, 'a'), b: sideInfo(a.m, 'b'), sa: a.m.sa, sb: a.m.sb, rows: a.rows, photo: s.k === 'mvp' ? P(s.who) && faceSrc(P(s.who)) : alUrl(s.asset), back: alUrl(s.asset || photosOf(a.m)[0]?.asset) });
+      const s = a.slides[i], was = s.v = (s.v || 0) + 1, blob = await H.draw({ slide: { ...s }, style: a.style, tall: a.tall, crest: crestSrc(), group: groupName(), when: `${dt(a.m.date)}${a.m.place ? ', ' + a.m.place : ''}`, a: sideInfo(a.m, 'a'), b: sideInfo(a.m, 'b'), sa: a.m.sa, sb: a.m.sb, rows: a.rows, photo: s.k === 'mvp' ? P(s.who) && faceSrc(P(s.who)) : alUrl(s.asset), back: alUrl(s.asset || photosOf(a.m)[0]?.asset) });
       if (run !== shotRun || AL !== a) return; if (s.v !== was) continue;
       shots[i] = { blob, url: URL.createObjectURL(blob), name: `mac-postu-${i + 1}.png`, on: s.on }; const im = document.querySelectorAll('#al-rail img')[i]; if (im) { im.src = shots[i].url; im.hidden = false; } markShots();
     }
@@ -297,7 +300,7 @@ const photosOf = m => D.photos.filter(p => p.match === m.id && store?.photoUrl(p
 const shot = (id, pid) => `<img class="av ph" src="${esc(store.photoUrl(id))}" alt="" data-pid="${esc(pid)}" draggable="false">`;
 function postData(m, t) {
   const p = P(t.player), pos = m.line?.[t.player], bg = t.bg && D.photos.some(x => x.asset === t.bg && x.match === m.id) && t.bg;
-  return { id: t.id, name: p.name, pos: L.POS[p.pos], col: kit(m, pos ? L.team(pos) : 'a')[3], kit: kit(m, pos ? L.team(pos) : 'a')[1], group: groupName(), crest: crest(), na: m.na, nb: m.nb, sa: m.sa, sb: m.sb, date: day(m.date), qa: t.qa || [], img: bg ? shot(bg, p.id) : pic(p), face: pic(p), fsrc: { url: store.photoUrl(p.photo || '') }, src: { url: store.photoUrl(bg || p.photo || '') } };
+  return { id: t.id, name: p.name, pos: L.POS[p.pos], col: kit(m, pos ? L.team(pos) : 'a')[3], kit: kit(m, pos ? L.team(pos) : 'a')[1], group: groupName(), crest: crest(), na: m.na, nb: m.nb, sa: m.sa, sb: m.sb, date: dt(m.date), qa: t.qa || [], img: bg ? shot(bg, p.id) : pic(p), face: pic(p), fsrc: { url: store.photoUrl(p.photo || '') }, src: { url: store.photoUrl(bg || p.photo || '') } };
 }
 function talkBox(m) {
   const l = talksOf(m);
@@ -310,7 +313,7 @@ function gallery(m) {
 function lastBox(m) { return m ? `<div class="wrap"><section><h2>Son maç</h2>${resBox(m, true)}</section></div>` : ''; }
 function scorers(m, k) { return Object.entries(m[k] || {}).filter(x => x[1] > 0 && P(x[0])).sort((a, b) => b[1] - a[1]).map(([p, n]) => nm(p) + (n > 1 ? ` (${n})` : '')).join(', '); }
 function resBox(m, full) {
-  const head = `<div class="mast"><p>${esc(day(m.date))}${m.place ? ', ' + esc(m.place) : ''}</p><h3 class="mansh">${esc(F.after(m))}</h3><p class="sc" ${tint(m)}><span><i class="sw"></i>${esc(m.na)}</span><b>${+m.sa}–${+m.sb}</b><span><i class="sw w"></i>${esc(m.nb)}</span></p></div>`;
+  const head = `<div class="mast"><p>${esc(dt(m.date))}${m.place ? ', ' + esc(m.place) : ''}</p><h3 class="mansh">${esc(F.after(m))}</h3><p class="sc" ${tint(m)}><span><i class="sw"></i>${esc(m.na)}</span><b>${+m.sa}–${+m.sb}</b><span><i class="sw w"></i>${esc(m.nb)}</span></p></div>`;
   if (!full) return `<article class="res">${head}<div><button class="btn" data-act="openres" data-id="${esc(m.id)}">Ayrıntıları aç</button></div></article>`;
   const V1 = L.tally(m, D.votes, 'mvp').filter(x => P(x[0])), V2 = L.tally(m, D.votes, 'flop').filter(x => P(x[0])), n = D.votes.filter(v => v.match === m.id).length, mine = me() && D.votes.some(v => v.match === m.id && v.voter === me().id);
   const bars = (t, g) => t.slice(0, 5).map(([p, c]) => `<div class="bar ${g}"><span>${esc(nm(p))}</span><span><u style="width:${c / t[0][1] * 100}%"></u></span><b>${c}</b></div>`).join('');
@@ -349,9 +352,10 @@ function render() {
   restore();
 }
 addEventListener('keydown', e => { if (tab() === 'oyuncular' && !dlg.open && $('#strip') && !e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); A.step({ s: e.key === 'ArrowLeft' ? -1 : 1 }); } });
-addEventListener('hashchange', () => { sel = null; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { sel = null; PO.done = ''; render(); scrollTo(0, 0); });
 let wide = null; new ResizeObserver(() => { const w = view.clientWidth >= 760; if (w !== wide) { wide = w; render(); } }).observe(view);
-setInterval(() => { const e = $('#left'); if (e) e.textContent = left(e.dataset.d); }, 3e4);
+let phase = ''; // maç saati gelince bütün sekmeler birlikte yenilensin
+setInterval(() => { const e = $('#left'); if (e) e.textContent = left(e.dataset.d); const p = D.matches.filter(m => new Date(m.date) <= Date.now()).length + '/' + D.matches.length; if (phase && p !== phase && !dragging) render(); phase = p; }, 3e4);
 
 /* kadro işlemleri */
 async function setLine(m, patch, keep = true) {
@@ -519,11 +523,12 @@ const W = {
     const m = M(id), last = m || opens().at(-1) || dones()[0], d = m ? new Date(m.date) : last ? new Date(last.date) : new Date();
     if (!m) { if (last) do d.setDate(d.getDate() + 7); while (d < Date.now()); else { d.setDate(d.getDate() + 1); d.setHours(21, 0); } }
     const s = iso(d);
-    return [m ? 'Maçı düzenle' : 'Yeni maç', `<div class="two">${fld('m-day', 'Gün', inp('m-day', s.slice(0, 10), 'type="date" required'))}${fld('m-hour', 'Saat', inp('m-hour', s.slice(11), 'type="time" required'))}</div>` + (m && dirtyM(m) ? `<label class="ck" id="m-clr" data-d="${s.slice(0, 10)}" hidden><input type="checkbox" id="m-new" checked><span>Gün değişti: gelenler, kadro ve taş kâğıt makas sıfırlansın</span></label>` : '') +
+    return [m ? 'Maçı düzenle' : 'Yeni maç', `<div class="two">${fld('m-day', 'Gün', inp('m-day', s.slice(0, 10), 'type="date" required'))}${fld('m-hour', 'Saat', inp('m-hour', s.slice(11), 'type="time" required'))}</div>` + (m && new Date(m.date) <= Date.now() ? '<label class="ck"><input type="checkbox" id="m-late"><span>Bu maç oynanmadı, ertelendi</span></label>' : '') + (m && dirtyM(m) ? `<label class="ck" id="m-clr" data-d="${s.slice(0, 10)}" hidden><input type="checkbox" id="m-new" checked><span>Gün değişti: gelenler, kadro ve taş kâğıt makas sıfırlansın</span></label>` : '') +
       fld('m-place', 'Saha', inp('m-place', last?.place, 'maxlength="60" placeholder="Saha adı veya semt"')) +
 teamF(last, m ? L.sizes(m) : last ? L.sizes(last).map((_, i, s) => Math.max(...s)) : [7, 7]) + `<p class="soft">Sayılar farklı olabilir, örneğin 7’ye 6. İki takım dolunca sonradan gelenler yedeğe düşer.</p>` +
       fld('m-note', 'Not', inp('m-note', m?.note, 'maxlength="140" placeholder="İsteğe bağlı"')) + foot('Kaydet', m ? `<button type="button" class="btn" data-act="result" data-id="${esc(id)}">Sonucu gir</button><button type="button" class="btn bad" data-act="ask" data-k="delmatch" data-id="${esc(id)}">Maçı sil</button>` : ''),
-      async () => { if (!sidesOk()) return false; const x = { ...sides(), date: val('m-day') + 'T' + val('m-hour'), place: val('m-place'), size: +val('m-sizea'), sizeB: +val('m-sizeb'), note: val('m-note') }; const nid = id || uid(); if (!m) { x.status = 'open'; x.line = {}; } const clr = m && $('#m-clr') && !$('#m-clr').hidden && $('#m-new').checked;
+      async () => { if (!sidesOk()) return false; const x = { ...sides(), date: val('m-day') + 'T' + val('m-hour'), place: val('m-place'), size: +val('m-sizea'), sizeB: +val('m-sizeb'), note: val('m-note') }; const nid = id || uid(); if (!m) { x.status = 'open'; x.line = {}; } if (m && new Date(m.date) <= Date.now() && new Date(x.date) > Date.now() && !$('#m-late')?.checked) { toast(`${day(m.date)} maçının sonucu girilmemiş. Oynandıysa önce sonucunu gir, kayıtlarda kalsın. Oynanmadıysa “ertelendi” kutusunu işaretle.`); return false; }
+        const clr = m && $('#m-clr') && !$('#m-clr').hidden && $('#m-new').checked;
         if (clr) { x.line = Object.fromEntries(Object.keys(m.line || {}).map(k => [k, null])); x.reminded = null; }
         const ok = await save(m ? 'update' : 'set', 'matches/' + nid, x); if (!ok) return false; curId = nid;
         if (clr) { undo = undo.filter(u => u.m !== nid); for (const c of ['rsvp', 'games']) for (const r of D[c].filter(r => r.match === nid)) if (!await save('del', c + '/' + r.id)) return false; toast('Maç yeni güne alındı. Herkes yeniden cevap versin.'); }
@@ -537,7 +542,7 @@ teamF(last, m ? L.sizes(m) : last ? L.sizes(last).map((_, i, s) => Math.max(...s
     return ['Maç sonu', `<div class="two">${fld('sa', esc(m.na), inp('sa', m.sa ?? '', 'type="number" min="0" max="99" inputmode="numeric" required'))}${fld('sb', esc(m.nb), inp('sb', m.sb ?? '', 'type="number" min="0" max="99" inputmode="numeric" required'))}</div>` +
       fld('sum', 'Maç özeti', `<textarea id="sum" maxlength="3000" placeholder="Maçın hikâyesi, unutulmaz anlar, tartışmalı pozisyonlar">${esc(m.summary)}</textarea>`) +
       (l.length ? h(m.na) + rows(side('a')) + h(m.nb) + rows(side('b')) : `<p class="soft">Kadro kurulmadığı için bu maç galibiyet istatistiğine girmez. İstersen önce Kadro bölümünde takımları kur.</p>` + (ps.length ? h('Oyuncu') + rows(ps) : '')) +
-      foot('Kaydet', m.status === 'done' ? `<button type="button" class="btn bad" data-act="ask" data-k="delmatch" data-id="${esc(id)}">Maçı sil</button>` : ''),
+      foot('Kaydet', m.status === 'done' && cap() ? `<button type="button" class="btn bad" data-act="ask" data-k="delmatch" data-id="${esc(id)}">Maçı sil</button>` : ''),
       async () => {
         const g = pre => Object.fromEntries(ps.map(p => [p, +($('#' + CSS.escape(pre + p))?.value || 0)]));
         const ok = await save('update', 'matches/' + id, { sa: +val('sa'), sb: +val('sb'), summary: val('sum'), goals: g('go-'), assists: g('as-'), status: 'done' });
@@ -598,7 +603,7 @@ function msg(k, m) {
   if (k === 'line') { const T = s => L.line(m).filter(o => P(o.id) && L.team(o) === s).sort((x, y) => (s === 'a' ? y.y - x.y : x.y - y.y)).map(o => '• ' + nm(o.id)).join('\n'); return `⚽ *Kadro belli oldu*\n${w}\n\n*${m.na}*\n${T('a')}\n\n*${m.nb}*\n${T('b')}${rps(m).win ? `\n\nİlk vuruş: ${rps(m).win === 'a' ? m.na : m.nb}` : ''}${url ? '\n\n' + url : ''}`; }
   if (k.startsWith('talk:')) { const t = talksOf(m).find(t => t.player === k.slice(5)); return `🎤 *Maç sonu: ${nm(k.slice(5))}*\n${m.na} ${m.sa}–${m.sb} ${m.nb}\n\n${(t?.qa || []).map(x => `*${x.q}*\n${x.a}`).join('\n\n')}${url ? '\n\n' + url : ''}`; }
   const V1 = L.tally(m, D.votes, 'mvp'), g = scorers(m, 'goals');
-  return [`🗞️ *${F.after(m).toLocaleUpperCase('tr')}*`, `${m.na} ${m.sa}–${m.sb} ${m.nb}`, day(m.date), g && `Goller: ${g}`, m.summary && '\n' + m.summary, V1.length && `\nHaftanın oyuncusu: ${L.winners(V1).map(nm).join(', ')}`, url && `\nOy vermek için: ${url}`].filter(Boolean).join('\n');
+  return [`🗞️ *${F.after(m).toLocaleUpperCase('tr')}*`, `${m.na} ${m.sa}–${m.sb} ${m.nb}`, dt(m.date), g && `Goller: ${g}`, m.summary && '\n' + m.summary, V1.length && `\nHaftanın oyuncusu: ${L.winners(V1).map(nm).join(', ')}`, url && `\nOy vermek için: ${url}`].filter(Boolean).join('\n');
 }
 /* oyuncu düzenleyici: canlı kart ve fotoğraf kırpma */
 const draft = () => ({ id: $('#p-card').dataset.id, name: val('p-name'), pos: val('p-pos'), no: val('p-no'), look: +val('p-look'), photo: crop ? null : val('p-ph') || null, at: [0, 1, 2, 3, 4, 5].map(i => +val('p-a' + i)) });
@@ -678,7 +683,7 @@ dlg.addEventListener('change', e => {
 });
 view.addEventListener('input', e => { const k = { 'po-head': 'head', 'po-sub': 'sub' }[e.target.id]; if (k) { PO[k] = e.target.value; paintPost(); } });
 view.addEventListener('change', async e => {
-  if (e.target.id === 'po-m') { PO.m = e.target.value; PO.head = PO.sub = null; render(); }
+  if (e.target.id === 'po-m') { const v = e.target.value; if (M(v).status === 'done') PO.done = v; else { PO.done = ''; curId = v; sel = null; } render(); }
   if (e.target.id === 'po-file') { const f = e.target.files[0]; if (!f) return; try { const b = await shrink(f); if (PO.file) URL.revokeObjectURL(PO.file.url); PO.file = { url: URL.createObjectURL(b) }; render(); } catch { toast('Bu fotoğraf açılamadı. JPG veya PNG seç.'); } }
 });
 view.addEventListener('change', e => { if (e.target.id === 'aw-p') { awP = e.target.value; render(); } });
